@@ -2,8 +2,8 @@
 insert into colleges (id, name, payer, upi_id) values ('col-a', 'College A', 'students', 'a@bank'), ('col-b', 'College B', 'college', null);
 insert into colleges (id, name, active) values ('col-off', 'Hidden', false);
 insert into staff (email, role, college_id) values ('admin@rtih.test', 'admin', null), ('coord@a.test', 'coordinator', 'col-a');
-insert into students (college_id, name, student_id, email, phone, year, branch, coding, data, ui, writing, presenting, github_comfort, consent_data, status)
-select c, 'Student ' || i, 'S' || i, 's' || i || '@x.test', '9' || lpad(i::text, 9, '0'), '2nd year', 'CSE', 1 + i % 3, 2, 2, 2, 2, 2, true,
+insert into students (college_id, name, student_id, email, phone, year, branch, github, coding, data, ui, writing, presenting, github_comfort, consent_data, status)
+select c, 'Student ' || i, 'S' || i, 's' || i || '@x.test', '9' || lpad(i::text, 9, '0'), '2nd year', 'CSE', 'gh' || i, 1 + i % 3, 2, 2, 2, 2, 2, true,
   case when i % 5 = 0 then 'registered' else 'confirmed' end
 from generate_series(1, 12) i, lateral (select case when i <= 8 then 'col-a' else 'col-b' end c) x;
 insert into storage.objects (bucket_id, name) values ('payment-proofs', 'col-a/AB-00001.png'), ('payment-proofs', 'col-b/AB-00009.png');

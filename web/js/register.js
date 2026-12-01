@@ -20,7 +20,7 @@ $('#branch').addEventListener('change', (e) => { $('#branchOtherWrap').hidden = 
 if (configured) {
   try {
     const [s] = await readPublic('settings?select=registration_open,deadline,contact&id=eq.1');
-    colleges = await readPublic('colleges?select=id,name,payer&active=eq.true&order=name');
+    colleges = await readPublic('colleges?select=id,name&active=eq.true&order=name');
     colleges.forEach((c) => $('#college').add(new Option(c.name, c.id)));
     if (s) $('#contact').textContent = s.contact;
     const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -48,8 +48,9 @@ function validate(s) {
     form.phone.value = v('phone').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
     ok = setErr('phone', /^[6-9]\d{9}$/.test(v('phone')) ? '' : 'Enter a 10-digit Indian mobile number.') && ok;
     ok = setErr('email', /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v('email')) ? '' : 'Enter a valid email address.') && ok;
-    const gh = v('github').replace(/^@/, '');
-    ok = setErr('github', !gh || /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(gh) ? '' : 'That is not a valid GitHub username.') && ok;
+    form.github.value = v('github').replace(/^@/, '').replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/\/.*$/, '');
+    const gh = v('github');
+    ok = setErr('github', !gh ? 'Enter your GitHub username.' : /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(gh) ? '' : 'That is not a valid GitHub username.') && ok;
   }
   if (s === 2) ok = setErr('ratings', RATINGS.every(([k]) => form.querySelector(`input[name="${k}"]:checked`)) ? '' : 'Rate yourself on every line.') && ok;
   if (s === 3) ok = setErr('consent_data', form.consent_data.checked ? '' : 'Please agree so we can process your registration.') && ok;
@@ -76,8 +77,7 @@ form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagN
 function review() {
   const c = colleges.find((x) => x.id === v('college_id'));
   const rows = [['College', c?.name], ['Name', v('name')], ['Student ID', v('student_id').toUpperCase()], ['Mobile', '+91 ' + v('phone')], ['Email', v('email').toLowerCase()],
-    ['Year · branch', `${v('year')} · ${branch()}`], ['GitHub', v('github') || 'Not yet'], ['Skills', RATINGS.map(([k, l]) => `${l.split(' (')[0]} ${rating(k)}`).join(', ')],
-    ['Payment', c?.payer === 'college' ? 'Your college pays your fee' : 'Next step: pay your college']];
+    ['Year · branch', `${v('year')} · ${branch()}`], ['GitHub', v('github')], ['Skills', RATINGS.map(([k, l]) => `${l.split(' (')[0]} ${rating(k)}`).join(', ')]];
   $('#review').innerHTML = rows.map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join('');
 }
 
@@ -105,14 +105,13 @@ form.addEventListener('submit', async (e) => {
   btn.disabled = true; btn.textContent = 'Submitting...'; errBox.hidden = true;
   try {
     const r = await callFn('register', data);
-    if (r.pay_token) { location.href = `pay.html?t=${encodeURIComponent(r.pay_token)}&new=1`; return; }
     form.hidden = true; $('.steps').hidden = true;
     $('#refNo').textContent = r.reference;
-    $('#doneText').textContent = 'Your college pays your fee, so there is nothing to pay. Your college will confirm your place, and we will email you when it does.';
+    $('#doneText').textContent = `Your place is confirmed and we've emailed the details to ${data.email.toLowerCase()}. After registration closes we form teams of four and email you your team. Your team then buys its AI credit together (about ₹300 each on average).`;
     $('#done').hidden = false; $('#done').focus();
   } catch (err) {
     errBox.textContent = err.message; errBox.hidden = false;
-    btn.disabled = false; btn.textContent = 'Register and continue to payment';
+    btn.disabled = false; btn.textContent = 'Register';
     if (widget && widget !== 'loading' && window.turnstile) window.turnstile.reset(widget);
   }
 });

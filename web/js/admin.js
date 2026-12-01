@@ -7,8 +7,9 @@ const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
-const STUDENT_COLS = 'id, reference, college_id, name, student_id, email, phone, year, branch, github, coding, data, ui, writing, presenting, github_comfort, knows, consent_share_phone, consent_startups, status, payment_mode, payment_ref, payment_proof_path, payment_submitted_at, rejected_reason, verified_by, verified_at, team_id, team_role, created_at';
-const STATUS = { registered: 'Not paid yet', payment_submitted: 'To check', confirmed: 'Confirmed', rejected: 'Rejected', withdrawn: 'Withdrawn' };
+const STUDENT_COLS = 'id, reference, college_id, name, student_id, email, phone, year, branch, github, coding, data, ui, writing, presenting, github_comfort, knows, consent_share_phone, consent_startups, status, team_id, team_role, created_at';
+// Registration is free, so a registration is a place: "confirmed" is shown as Registered.
+const STATUS = { confirmed: 'Registered', withdrawn: 'Withdrawn' };
 const SKILLS = [['coding', 'Code'], ['data', 'Data'], ['ui', 'UI'], ['writing', 'Write'], ['presenting', 'Present'], ['github_comfort', 'Git']];
 
 const state = { me: null, colleges: [], students: [], teams: [], settings: null, college: '', tab: 'overview', draft: null, draftDirty: false, draftSaved: false, started: false };
@@ -22,7 +23,7 @@ async function token() { return (await sb.auth.getSession()).data.session?.acces
 async function staffCall(body) { return callFn('staff', body, await token()); }
 const collegeName = (id) => state.colleges.find((c) => c.id === id)?.name ?? id;
 const fmtDate = (d) => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '');
-const statusLabel = (s, payer) => (s === 'payment_submitted' && payer === 'college' ? 'To confirm' : STATUS[s] ?? s);
+const statusLabel = (s) => STATUS[s] ?? s;
 const isAdmin = () => state.me?.role === 'admin';
 
 /** A dialog with buttons; resolves with the chosen button's value, or null. */
@@ -130,37 +131,32 @@ const inScope = (s) => !state.college || s.college_id === state.college;
 
 // ------------------------------------------------------------ overview
 function renderOverview() {
-  const fee = state.settings?.fee_inr ?? 250;
   const cols = state.colleges.filter((c) => !state.college || c.id === state.college);
   const rows = cols.map((c) => {
     const ss = state.students.filter((s) => s.college_id === c.id);
-    const n = (st) => ss.filter((s) => s.status === st).length;
-    const confirmed = n('confirmed');
-    const teams = Math.floor(confirmed / 4);
-    return { c, total: ss.filter((s) => s.status !== 'withdrawn').length, unpaid: n('registered'), check: n('payment_submitted'), confirmed, rejected: n('rejected'),
-      amount: c.payer === 'students' ? confirmed * fee : 0, teams, credit: teams * 10 };
+    const active = ss.filter((s) => s.status !== 'withdrawn');
+    return { c, registered: active.length, withdrawn: ss.length - active.length, noGithub: active.filter((s) => !s.github).length,
+      inTeam: active.filter((s) => s.team_id).length, teams: Math.floor(active.length / 4) };
   });
   const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
-  $('#stats').innerHTML = [['Registered', sum('total')], ['To check', sum('check')], ['Confirmed', sum('confirmed')], ['Teams possible', sum('teams')]]
+  $('#stats').innerHTML = [['Registered', sum('registered')], ['In a team', sum('inTeam')], ['Teams possible', sum('teams')], ['Withdrawn', sum('withdrawn')]]
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
-  $('#overviewTable').innerHTML = `<thead><tr><th>College</th><th>Who pays</th><th class="num">Registered</th><th class="num">Not paid yet</th><th class="num">To check</th><th class="num">Confirmed</th><th class="num">Rejected</th><th class="num">Collected (₹)</th><th class="num">Teams of 4</th><th class="num">Credit to buy ($)</th></tr></thead><tbody>` +
-    rows.map((r) => `<tr><td>${esc(r.c.name)}${r.c.active ? '' : ' <span class="badge">inactive</span>'}</td><td>${r.c.payer === 'college' ? 'College' : 'Students'}</td><td class="num">${r.total}</td><td class="num">${r.unpaid}</td><td class="num">${r.check}</td><td class="num">${r.confirmed}</td><td class="num">${r.rejected}</td><td class="num">${r.amount.toLocaleString('en-IN')}</td><td class="num">${r.teams}</td><td class="num">${r.credit}</td></tr>`).join('') + '</tbody>';
+  $('#overviewTable').innerHTML = `<thead><tr><th>College</th><th class="num">Registered</th><th class="num">No GitHub</th><th class="num">In a team</th><th class="num">Teams of 4</th><th class="num">Withdrawn</th></tr></thead><tbody>` +
+    rows.map((r) => `<tr><td>${esc(r.c.name)}${r.c.active ? '' : ' <span class="badge">inactive</span>'}</td><td class="num">${r.registered}</td><td class="num">${r.noGithub}</td><td class="num">${r.inTeam}</td><td class="num">${r.teams}</td><td class="num">${r.withdrawn}</td></tr>`).join('') + '</tbody>';
 }
 
 // ------------------------------------------------------------ students
 function filteredStudents() {
   const st = $('#fStatus').value, q = $('#fSearch').value.trim().toLowerCase();
   return state.students.filter((s) => inScope(s) && (!st || s.status === st) &&
-    (!q || [s.name, s.email, s.student_id, s.reference, s.payment_ref, s.phone].some((v) => String(v ?? '').toLowerCase().includes(q))));
+    (!q || [s.name, s.email, s.student_id, s.reference, s.github, s.phone].some((v) => String(v ?? '').toLowerCase().includes(q))));
 }
 function renderStudents() {
   const list = filteredStudents();
   const shown = list.slice(0, 500);
-  const payer = (s) => state.colleges.find((c) => c.id === s.college_id)?.payer;
-  $('#studentTable').innerHTML = `<thead><tr><th>Ref</th><th>Name</th>${state.college ? '' : '<th>College</th>'}<th>Student ID</th><th>Year · branch</th><th>Status</th><th>Payment</th><th>Team</th><th></th></tr></thead><tbody>` +
+  $('#studentTable').innerHTML = `<thead><tr><th>Ref</th><th>Name</th>${state.college ? '' : '<th>College</th>'}<th>Student ID</th><th>Year · branch</th><th>GitHub</th><th>Status</th><th>Team</th><th></th></tr></thead><tbody>` +
     shown.map((s) => `<tr><td>${esc(s.reference)}</td><td>${esc(s.name)}<br><span class="hint">${esc(s.email)}</span></td>${state.college ? '' : `<td>${esc(collegeName(s.college_id))}</td>`}
-      <td>${esc(s.student_id)}</td><td>${esc(s.year)} · ${esc(s.branch)}</td><td><span class="badge ${s.status}">${esc(statusLabel(s.status, payer(s)))}</span></td>
-      <td>${s.payment_mode ? `${esc(s.payment_mode)}${s.payment_ref ? ` · ${esc(s.payment_ref)}` : ''}` : '<span class="hint">none</span>'}</td>
+      <td>${esc(s.student_id)}</td><td>${esc(s.year)} · ${esc(s.branch)}</td><td>${s.github ? esc(s.github) : '<span class="hint">none</span>'}</td><td><span class="badge ${s.status}">${esc(statusLabel(s.status))}</span></td>
       <td>${esc(state.teams.find((t) => t.id === s.team_id)?.name ?? '')}</td>
       <td><button class="small ghost" data-open="${s.id}">Open</button></td></tr>`).join('') + '</tbody>';
   $('#studentCount').textContent = `${list.length} students${list.length > 500 ? ' (first 500 shown; search to narrow)' : ''}.`;
@@ -174,24 +170,18 @@ async function openStudent(id) {
   const col = state.colleges.find((c) => c.id === s.college_id);
   const team = state.teams.find((t) => t.id === s.team_id);
   const body = `<dl class="kv">
-    <dt>Reference</dt><dd>${esc(s.reference)} <span class="badge ${s.status}">${esc(statusLabel(s.status, col?.payer))}</span></dd>
+    <dt>Reference</dt><dd>${esc(s.reference)} <span class="badge ${s.status}">${esc(statusLabel(s.status))}</span></dd>
     <dt>College</dt><dd>${esc(col?.name)}</dd><dt>Student ID</dt><dd>${esc(s.student_id)}</dd>
     <dt>Email</dt><dd>${esc(s.email)}</dd><dt>Mobile</dt><dd>+91 ${esc(s.phone)}</dd>
-    <dt>Year · branch</dt><dd>${esc(s.year)} · ${esc(s.branch)}</dd><dt>GitHub</dt><dd>${esc(s.github ?? 'not yet')}</dd>
+    <dt>Year · branch</dt><dd>${esc(s.year)} · ${esc(s.branch)}</dd><dt>GitHub</dt><dd>${s.github ? `<a href="https://github.com/${encodeURIComponent(s.github)}" target="_blank" rel="noopener">${esc(s.github)}</a>` : 'not given'}</dd>
     <dt>Skills</dt><dd>${SKILLS.map(([k, l]) => `${l} ${s[k]}`).join(' · ')}</dd>
     <dt>Knows</dt><dd>${esc(s.knows ?? '')}</dd>
     <dt>Consents</dt><dd>Phone to team: ${s.consent_share_phone ? 'yes' : 'no'} · Startups: ${s.consent_startups ? 'yes' : 'no'}</dd>
     <dt>Registered</dt><dd>${fmtDate(s.created_at)}</dd>
-    <dt>Payment</dt><dd>${col?.payer === 'college' ? 'Paid by the college' : s.payment_mode ? `${esc(s.payment_mode)}${s.payment_ref ? `, ref ${esc(s.payment_ref)}` : ''}, ${fmtDate(s.payment_submitted_at)}` : 'Not submitted'}</dd>
-    ${s.payment_proof_path ? `<dt>Proof</dt><dd><button class="small ghost" id="proofBtn">Open payment proof</button><a id="proofLink" target="_blank" rel="noopener" hidden>Open file</a></dd>` : ''}
-    ${s.rejected_reason ? `<dt>Rejected because</dt><dd>${esc(s.rejected_reason)}</dd>` : ''}
-    ${s.verified_by ? `<dt>Checked by</dt><dd>${esc(s.verified_by)}, ${fmtDate(s.verified_at)}</dd>` : ''}
     <dt>Team</dt><dd>${esc(team ? `${team.name} (${s.team_role ?? ''})` : 'none')}</dd>
-  </dl>
-  <label class="f" style="margin-top:14px" id="reasonWrap" hidden>Reason the student will see <textarea id="reason" maxlength="300" placeholder="e.g. We could not find a payment ending 482913 in our statement."></textarea></label>`;
-  const canVerify = ['registered', 'payment_submitted', 'rejected'].includes(s.status);
-  const buttons = [{ label: 'Close', value: null, ghost: true },
-    { label: 'Resend email', ghost: true, onClick: (done) => run(null, async () => { const r = await staffCall({ action: 'resend', student_id: s.id }); toast(`Email ${r.email}`); done(null); }) }];
+  </dl>`;
+  const buttons = [{ label: 'Close', value: null, ghost: true }];
+  if (s.status !== 'withdrawn') buttons.push({ label: 'Resend welcome email', ghost: true, onClick: (done) => run(null, async () => { const r = await staffCall({ action: 'resend', student_id: s.id }); toast(`Email ${r.email}`); done(null); }) });
   if (s.status !== 'withdrawn' && !(team && team.status === 'published')) {
     buttons.push({ label: 'Withdraw', ghost: true, onClick: async (done) => {
       done(null);
@@ -200,31 +190,13 @@ async function openStudent(id) {
       }
     } });
   }
-  if (canVerify && s.status !== 'rejected' && col?.payer !== 'college') {
-    buttons.push({ label: 'Reject', danger: true, onClick: (done) => {
-      const w = $('#reasonWrap');
-      if (w.hidden) { w.hidden = false; $('#reason').focus(); return; }
-      run(null, async () => { await staffCall({ action: 'verify', student_id: s.id, approve: false, reason: $('#reason').value, seen_submitted_at: s.payment_submitted_at }); toast('Rejected; the student has been emailed'); done(null); await loadAll(); });
-    } });
-  }
-  if (canVerify) {
-    buttons.push({ label: col?.payer === 'college' ? 'Confirm place' : 'Confirm payment', onClick: (done) => run(null, async () => {
-      await staffCall({ action: 'verify', student_id: s.id, approve: true, seen_submitted_at: s.payment_submitted_at }); toast('Confirmed; the student has been emailed'); done(null); await loadAll();
-    }) });
-  }
   const p = dialog(`${s.name}`, body, buttons);
-  const pb = $('#proofBtn');
-  if (pb) pb.addEventListener('click', () => run(pb, async () => {
-    const { data, error } = await sb.storage.from('payment-proofs').createSignedUrl(s.payment_proof_path, 300);
-    if (error) throw error;
-    const a = $('#proofLink'); a.href = data.signedUrl; a.hidden = false; pb.hidden = true; a.click();
-  }));
   await p;
 }
 
 $('#exportCsv').addEventListener('click', () => {
-  const cols = ['registered_at', 'reference', 'college', 'name', 'student_id', 'email', 'phone', 'year', 'branch', 'github', 'coding', 'data', 'ui', 'writing', 'presenting', 'github_comfort', 'knows', 'consent_share_phone', 'consent_startups', 'status', 'paid', 'payment_mode', 'payment_ref', 'team', 'team_role'];
-  const rows = filteredStudents().map((s) => ({ ...s, registered_at: s.created_at, college: collegeName(s.college_id), paid: s.status === 'confirmed' ? 'yes' : 'no',
+  const cols = ['registered_at', 'reference', 'college', 'name', 'student_id', 'email', 'phone', 'year', 'branch', 'github', 'coding', 'data', 'ui', 'writing', 'presenting', 'github_comfort', 'knows', 'consent_share_phone', 'consent_startups', 'status', 'team', 'team_role'];
+  const rows = filteredStudents().map((s) => ({ ...s, registered_at: s.created_at, college: collegeName(s.college_id), status: statusLabel(s.status),
     consent_share_phone: s.consent_share_phone ? 'yes' : 'no', consent_startups: s.consent_startups ? 'yes' : 'no', team: state.teams.find((t) => t.id === s.team_id)?.name ?? '' }));
   const cell = (v) => { const t = String(v ?? '').replace(/^[=+\-@]/, "'$&"); return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n');
@@ -351,24 +323,18 @@ $('#deleteKeys').addEventListener('click', async (e) => {
 
 // ------------------------------------------------------------ colleges
 const COLLEGE_FIELDS = [
-  ['id', 'Short id', 'lowercase, e.g. gvp'], ['name', 'College name'], ['payer', 'Who pays'], ['payee_name', 'Name on the account'],
-  ['upi_id', 'UPI ID'], ['qr_image_url', 'Bank-issued QR image link', 'optional; without it the page draws a QR from the UPI ID'],
-  ['bank_account_name', 'Bank account name'], ['bank_name', 'Bank and branch'], ['bank_account_number', 'Account number'], ['bank_ifsc', 'IFSC'],
-  ['cash_at', 'Cash counter', 'where and when; leave empty if no cash'], ['seat_limit', 'Seat limit', 'optional'],
+  ['id', 'Short id', 'lowercase, e.g. gvp'], ['name', 'College name'], ['seat_limit', 'Seat limit', 'optional'],
 ];
 function renderColleges() {
-  $('#collegeTable').innerHTML = `<thead><tr><th>College</th><th>Who pays</th><th>UPI</th><th>Bank</th><th>Cash</th><th class="num">Seats</th><th></th></tr></thead><tbody>` +
-    state.colleges.map((c) => `<tr><td>${esc(c.name)}<br><span class="hint">${esc(c.id)}${c.active ? '' : ' · inactive'}</span></td><td>${c.payer === 'college' ? 'College' : 'Students'}</td>
-      <td>${esc(c.upi_id ?? '')}</td><td>${esc(c.bank_account_number ? `${c.bank_name ?? ''} ${c.bank_account_number}` : '')}</td><td>${esc(c.cash_at ?? '')}</td>
+  $('#collegeTable').innerHTML = `<thead><tr><th>College</th><th class="num">Registered</th><th class="num">Seats</th><th></th></tr></thead><tbody>` +
+    state.colleges.map((c) => `<tr><td>${esc(c.name)}<br><span class="hint">${esc(c.id)}${c.active ? '' : ' · inactive'}</span></td><td class="num">${state.students.filter((s) => s.college_id === c.id && s.status !== 'withdrawn').length}</td>
       <td class="num">${c.seat_limit ?? ''}</td><td><button class="small ghost" data-edit="${esc(c.id)}">Edit</button></td></tr>`).join('') + '</tbody>';
   $$('[data-edit]').forEach((b) => b.addEventListener('click', () => editCollege(state.colleges.find((c) => c.id === b.dataset.edit))));
 }
 $('#addCollege').addEventListener('click', () => editCollege(null));
 function editCollege(c) {
   const v = (k) => esc(c?.[k] ?? '');
-  const body = `<form id="colForm" class="grid">${COLLEGE_FIELDS.map(([k, l, h]) => k === 'payer'
-    ? `<label class="f">${l}<select name="payer"><option value="students"${c?.payer !== 'college' ? ' selected' : ''}>Students pay the college</option><option value="college"${c?.payer === 'college' ? ' selected' : ''}>College pays for its students</option></select></label>`
-    : `<label class="f">${l}${h ? ` <small>${h}</small>` : ''}<input type="${k === 'seat_limit' ? 'number' : 'text'}" name="${k}" value="${v(k)}"${k === 'id' && c ? ' readonly' : ''}></label>`).join('')}
+  const body = `<form id="colForm" class="grid">${COLLEGE_FIELDS.map(([k, l, h]) => `<label class="f">${l}${h ? ` <small>${h}</small>` : ''}<input type="${k === 'seat_limit' ? 'number' : 'text'}" name="${k}" value="${v(k)}"${k === 'id' && c ? ' readonly' : ''}></label>`).join('')}
     <label class="check full"><input type="checkbox" name="active"${c?.active === false ? '' : ' checked'}> Shown on the registration page</label></form>`;
   dialog(c ? `Edit ${c.name}` : 'Add college', body, [{ label: 'Cancel', value: null, ghost: true }, { label: 'Save', onClick: (done) => run(null, async () => {
     const f = new FormData($('#colForm'));

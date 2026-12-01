@@ -73,72 +73,18 @@ const sign = (s: S) => `\n\nQuestions: ${s.contact}\n\nRTIH AI Centre of Excelle
 const first = (name: string) => name.split(/\s+/)[0];
 
 export const emails = {
-  registeredPay: (st: S, col: S, s: S, link: string) => ({
-    subject: `${s.programme}: registration received (${st.reference})`,
+  welcome: (st: S, col: S, s: S) => ({
+    subject: `${s.programme}: you're registered (${st.reference})`,
     text: `Hi ${first(st.name)},
 
-Thanks for registering for the ${s.programme}. Your reference is ${st.reference}.
-
-One step left: pay the fee of Rs ${s.fee_inr} to ${col.name}. If you haven't finished it, use your personal payment link:
-${link}
-${s.deadline ? `\nPlease pay before ${s.deadline}.` : ""}
-Pay only your college, using the details on that page. RTIH never asks you to pay anyone else.${sign(s)}`,
-  }),
-
-  registeredCollegePays: (st: S, col: S, s: S) => ({
-    subject: `${s.programme}: registration received (${st.reference})`,
-    text: `Hi ${first(st.name)},
-
-Thanks for registering for the ${s.programme}. Your reference is ${st.reference}.
-
-${col.name} is paying the fee for its students, so you don't need to pay anything. Your college will confirm your place, and we will email you when it does.${sign(s)}`,
-  }),
-
-  paymentReceived: (st: S, col: S, s: S) => ({
-    subject: `${s.programme}: registration complete (${st.reference})`,
-    text: `Hi ${first(st.name)},
-
-Your registration is complete. We have your payment details:
-  Reference: ${st.reference}
-  Paid by: ${st.payment_mode}${st.payment_ref ? ` (${st.payment_mode === "Cash" ? "receipt" : "reference ending"} ${st.payment_ref})` : ""}
-
-${st.payment_mode === "Cash"
-      ? `If you haven't paid yet, pay Rs ${s.fee_inr} in cash at ${col.cash_at} and keep the receipt.`
-      : `${col.name} will check your payment against its records.`} We will email you as soon as your place is confirmed.${sign(s)}`,
-  }),
-
-  confirmed: (st: S, s: S) => ({
-    subject: `${s.programme}: your place is confirmed`,
-    text: `Hi ${first(st.name)},
-
-Your place in the ${s.programme} is confirmed (reference ${st.reference}).
+You're registered for the ${s.programme}. Your reference is ${st.reference}. There is no course fee.
 
 What happens next:
-  1. After registration closes we form mixed teams of four and email you your team, teammates and role.
-  2. Live sessions: ${s.session_info}. Each week's guide covers everything, so attending is optional.
-  3. Create a GitHub account now if you don't have one: https://github.com/signup${sign(s)}`,
-  }),
+  1. After registration closes we form mixed teams of four from ${col.name} and email you your team, teammates and role.
+  2. Your team buys its own OpenAI API credit together. This is the one requirement to take part; teams spend about Rs 300 per person on average.
+  3. Live sessions: ${s.session_info}. Each week's guide covers everything, so attending is optional.
 
-  rejected: (st: S, reason: string, link: string, s: S) => ({
-    subject: `${s.programme}: we could not confirm your payment`,
-    text: `Hi ${first(st.name)},
-
-Your college could not confirm your payment for reference ${st.reference}.
-
-Reason: ${reason}
-
-Please check the details and submit them again here:
-${link}${sign(s)}`,
-  }),
-
-  reminder: (st: S, link: string, s: S) => ({
-    subject: `${s.programme}: complete your payment by ${s.deadline}`,
-    text: `Hi ${first(st.name)},
-
-You registered for the ${s.programme} (reference ${st.reference}) but we don't have your payment details yet. Registration closes on ${s.deadline}.
-
-Finish here:
-${link}${sign(s)}`,
+We'll use your GitHub profile (github.com/${st.github ?? ""}) for your team's repository and your certificate.${sign(s)}`,
   }),
 
   team: (st: S, team: S, members: S[], holder: S, s: S) => ({
@@ -156,8 +102,9 @@ Your team's OpenAI API key goes to ${holder.name}, who looks after it. They will
 
 How to start:
   1. Make a WhatsApp group for your team and agree a time for a 20-minute weekly call.
-  2. Week 1 guide: ${s.guide_link ?? "coming before the first session"}
-  3. Live session: ${s.session_info}${s.session_link ? `, ${s.session_link}` : ""}${sign(s)}`,
+  2. Buy your team's OpenAI API credit together. This is the one requirement to take part; teams spend about Rs 300 per person on average.
+  3. Week 1 guide: ${s.guide_link ?? "coming before the first session"}
+  4. Live session: ${s.session_info}${s.session_link ? `, ${s.session_link}` : ""}${sign(s)}`,
   }),
 
   key: (holder: S, team: S, key: string, s: S) => ({
@@ -167,7 +114,7 @@ How to start:
 You look after the OpenAI API key for ${team.name}.
 
   API key: ${key}
-  Spending limit: about $10 for the whole programme. When it is used up, the key stops working.
+  When your team's credit is used up, the key stops working.
 
 Rules:
   - Share it with your teammates only in private messages, never in the group chat.

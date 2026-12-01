@@ -56,10 +56,6 @@ export function siteUrl(settings: { site_url?: string | null }, req?: Request): 
   return base.replace(/\/$/, "");
 }
 
-export function payLink(settings: { site_url?: string | null }, token: string, req?: Request): string {
-  return `${siteUrl(settings, req)}/pay.html?t=${token}`;
-}
-
 /** Today's date in India, as YYYY-MM-DD. */
 export function todayIST(): string {
   return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
@@ -88,14 +84,4 @@ export async function verifyTurnstile(token: string, ip: string | null): Promise
   const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
   const d = await r.json();
   return Boolean(d.success);
-}
-
-export const PROOF_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf" };
-export const MAX_PROOF_BYTES = 2 * 1024 * 1024;
-
-export function decodeBase64(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
 }

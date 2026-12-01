@@ -4,17 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Register · AI Builders Cohort</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-<header class="site"><div class="wrap">
-  <a href="index.html" class="row" aria-label="Back to the programme page"><img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam"></a>
-  <span class="tag">AI Builders Cohort</span>
-</div></header>
-<main class="wrap" style="padding-bottom:40px">
-  <h1 style="font-size:30px">Register</h1>
-  <p class="sub">Takes about 3 minutes. Next you'll see your college's payment options.</p>
+<header class="site"><div class="wrap"><div class="bar">
+  <a href="index.html" aria-label="Back to the programme page"><img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam"></a>
+  <a class="coe" href="index.html" aria-label="AI Builders Cohort home"><div class="coe-mark">AI CoE<span>.</span></div><div class="coe-sub mono"><b>AI Centre of Excellence</b><br>AI Builders Cohort · Register</div></a>
+</div></div></header>
+<main class="wrap form" style="padding-bottom:40px">
+  <h1>Register<span class="dot">.</span></h1>
+  <p class="sub">Free, and takes about 3 minutes. You'll need your GitHub username.</p>
   <div id="closed" class="errbox" hidden>Registration is closed.</div>
   <div class="steps" aria-hidden="true"><div data-s="1">1 · About you</div><div data-s="2">2 · Skills</div><div data-s="3">3 · Confirm</div></div>
   <p class="sr" id="stepLive" aria-live="polite"></p>
@@ -32,7 +33,7 @@
         <label class="f">Year of study <select name="year" id="year" required><option value="">Select</option></select><span class="err" data-for="year"></span></label>
         <label class="f">Branch <select name="branch" id="branch" required><option value="">Select</option></select><span class="err" data-for="branch"></span></label>
         <label class="f full" id="branchOtherWrap" hidden>Your branch <input type="text" name="branch_other" maxlength="60"><span class="err" data-for="branch_other"></span></label>
-        <label class="f full">GitHub username <small>Optional now, needed by Week 1. Create one free at github.com</small><input type="text" name="github" maxlength="39" autocapitalize="none" spellcheck="false"><span class="err" data-for="github"></span></label>
+        <label class="f full">GitHub username <small>Your team's code and your certificate are linked to it. No account yet? <a href="https://github.com/signup" target="_blank" rel="noopener">Create one free</a>, then come back.</small><input type="text" name="github" maxlength="100" autocapitalize="none" spellcheck="false" autocomplete="username" required><span class="err" data-for="github"></span></label>
       </div>
       <div class="nav"><span></span><button type="button" data-next>Next</button></div>
     </section>
@@ -53,11 +54,11 @@
     <section class="card" data-step="3" hidden>
       <h2>Check and submit</h2>
       <dl class="kv" id="review" style="margin-bottom:16px"></dl>
-      <label class="check"><input type="checkbox" name="consent_data"> I agree that my details are shared with my college and RTIH AI CoE to run this programme: payment checks, team formation, certificates and, for top teams, internship referrals to RTIH-incubated startups. They are not used for anything else, and payment screenshots are deleted after the programme.</label>
+      <label class="check"><input type="checkbox" name="consent_data"> I agree that my details are shared with my college and RTIH AI CoE to run this programme: team formation, certificates and, for top teams, internship referrals to RTIH-incubated startups. They are not used for anything else.</label>
       <span class="err" data-for="consent_data"></span>
       <div id="captcha" style="margin-top:14px"></div>
       <p class="errbox" id="submitErr" role="alert" hidden></p>
-      <div class="nav"><button type="button" class="ghost" data-back>Back</button><button type="submit" id="submitBtn">Register and continue to payment</button></div>
+      <div class="nav"><button type="button" class="ghost" data-back>Back</button><button type="submit" id="submitBtn">Register</button></div>
     </section>
   </form>
 

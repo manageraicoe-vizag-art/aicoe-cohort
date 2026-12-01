@@ -1,6 +1,6 @@
 // Signed-in staff only. Every change in the admin UI comes through here, so the role is checked on the
 // server, the change is written to the audit log, and the right email goes out.
-import { audit, db, getSettings, payLink, safeText, serve, str, UserError } from "../_shared/common.ts";
+import { audit, db, getSettings, safeText, serve, str, UserError } from "../_shared/common.ts";
 import { emails, sendBatch, sendEmail } from "../_shared/email.ts";
 
 const KEY_ROLE = "Infra and testing";
@@ -50,38 +50,7 @@ serve(async (req, b) => {
   const s = await getSettings();
   const a = str(b.action, 40);
 
-  // ------------------------------------------------ payments
-  if (a === "verify") {
-    const st = await student(b.student_id);
-    ownCollege(me, st.college_id);
-    if (!["registered", "payment_submitted", "rejected"].includes(st.status)) throw new UserError(`This student is already ${st.status}.`);
-    // Only act on the submission the staff member was looking at.
-    const seen = typeof b.seen_submitted_at === "string" ? b.seen_submitted_at : null;
-    const guarded = (q: any) => {
-      q = q.eq("id", st.id).in("status", ["registered", "payment_submitted", "rejected"]);
-      return seen ? q.eq("payment_submitted_at", seen) : q.is("payment_submitted_at", null);
-    };
-    const changed = new UserError("The student changed their payment details a moment ago. Reload and check again.");
-    const { data: col } = await db.from("colleges").select("payer").eq("id", st.college_id).single();
-    if (b.approve === true) {
-      const { data: done } = await guarded(db.from("students").update({ status: "confirmed", rejected_reason: null, verified_by: me.email, verified_at: new Date().toISOString() })).select("id");
-      if (!done?.length) throw changed;
-      await audit(me.email, "payment_confirmed", st.reference);
-      const m = emails.confirmed(st, s);
-      await sendEmail("confirmed", st.email, m.subject, m.text, { student_id: st.id, college_id: st.college_id });
-      return { status: "confirmed" };
-    }
-    if (col?.payer === "college") throw new UserError("This college pays for its students, so there is no payment to reject. Withdraw the student instead.");
-    const reason = safeText(str(b.reason, 300));
-    if (reason.length < 5) throw new UserError("Write a short reason the student will see.");
-    const { data: done } = await guarded(db.from("students").update({ status: "rejected", rejected_reason: reason, verified_by: me.email, verified_at: new Date().toISOString() })).select("id");
-    if (!done?.length) throw changed;
-    await audit(me.email, "payment_rejected", st.reference, { reason });
-    const m = emails.rejected(st, reason, payLink(s, st.pay_token, req), s);
-    await sendEmail("rejected", st.email, m.subject, m.text, { student_id: st.id, college_id: st.college_id });
-    return { status: "rejected" };
-  }
-
+  // ------------------------------------------------ students
   if (a === "withdraw") {
     const st = await student(b.student_id);
     ownCollege(me, st.college_id);
@@ -98,12 +67,9 @@ serve(async (req, b) => {
     const st = await student(b.student_id);
     ownCollege(me, st.college_id);
     const { data: col } = await db.from("colleges").select("*").eq("id", st.college_id).single();
-    let m;
-    if (st.status === "confirmed") m = emails.confirmed(st, s);
-    else if (st.status === "rejected") m = emails.rejected(st, st.rejected_reason ?? "", payLink(s, st.pay_token, req), s);
-    else if (col.payer === "college") m = emails.registeredCollegePays(st, col, s);
-    else m = emails.registeredPay(st, col, s, payLink(s, st.pay_token, req));
-    const status = await sendEmail("resend_" + st.status, st.email, m.subject, m.text, { student_id: st.id, college_id: st.college_id });
+    if (st.status === "withdrawn") throw new UserError("This student has withdrawn.");
+    const m = emails.welcome(st, col, s);
+    const status = await sendEmail("resend_welcome", st.email, m.subject, m.text, { student_id: st.id, college_id: st.college_id });
     await audit(me.email, "email_resent", st.reference);
     return { email: status };
   }
@@ -202,18 +168,11 @@ serve(async (req, b) => {
     adminOnly(me);
     const c = b.college ?? {};
     const row = {
-      id: str(c.id, 30).toLowerCase(), name: str(c.name, 120), payer: c.payer === "college" ? "college" : "students",
-      payee_name: str(c.payee_name, 120) || null, upi_id: str(c.upi_id, 80) || null, qr_image_url: str(c.qr_image_url, 500) || null,
-      bank_account_name: str(c.bank_account_name, 120) || null, bank_name: str(c.bank_name, 120) || null,
-      bank_account_number: str(c.bank_account_number, 40) || null, bank_ifsc: str(c.bank_ifsc, 20).toUpperCase() || null,
-      cash_at: str(c.cash_at, 200) || null, seat_limit: Number(c.seat_limit) > 0 ? Number(c.seat_limit) : null,
+      id: str(c.id, 30).toLowerCase(), name: str(c.name, 120), seat_limit: Number(c.seat_limit) > 0 ? Number(c.seat_limit) : null,
       active: c.active !== false,
     };
     if (!/^[a-z0-9-]{2,30}$/.test(row.id)) throw new UserError("College id: 2 to 30 lowercase letters, digits or hyphens.");
     if (!row.name) throw new UserError("College name is required.");
-    if (row.payer === "students" && !row.upi_id && !row.bank_account_number && !row.cash_at) {
-      throw new UserError("A college whose students pay needs a UPI ID, bank details or a cash counter.");
-    }
     const { error } = await db.from("colleges").upsert(row);
     if (error) throw error;
     await audit(me.email, "college_saved", row.id, row);
@@ -248,7 +207,6 @@ serve(async (req, b) => {
     const x = b.settings ?? {};
     const row = {
       programme: str(x.programme, 120) || s.programme,
-      fee_inr: Number.isFinite(Number(x.fee_inr)) ? Math.max(0, Math.round(Number(x.fee_inr))) : s.fee_inr,
       registration_open: x.registration_open === true,
       deadline: /^\d{4}-\d{2}-\d{2}$/.test(str(x.deadline, 10)) ? x.deadline : null,
       contact: str(x.contact, 120) || s.contact,

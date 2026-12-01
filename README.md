@@ -46,7 +46,7 @@ Who can do what:
    ```sql
    insert into staff (email, name, role) values ('you@rtih.co.in', 'Your Name', 'admin');
    ```
-4. **Authentication > URL configuration**: set Site URL to your website address (e.g. `https://cohort.rtih.co.in`) and add `https://cohort.rtih.co.in/admin.html` to the redirect URLs.
+4. **Authentication > URL configuration**: set Site URL to your website address (e.g. `https://cohort.aicoe-vizag.rtih.co.in`) and add `https://cohort.aicoe-vizag.rtih.co.in/admin.html` to the redirect URLs.
 5. **Authentication > Emails**: set up custom SMTP (the same email service as below). Supabase's built-in sender is limited to a few emails an hour, which is not enough for sign-in links.
 6. **Settings > API**: copy the Project URL and the `anon` public key into `web/js/config.js`.
 
@@ -65,7 +65,7 @@ supabase login
 supabase link --project-ref YOUR_PROJECT_REF
 supabase secrets set RESEND_API_KEY=re_xxx MAIL_FROM="RTIH AI CoE <no-reply@rtih.co.in>" \
   MAIL_REPLY_TO=head.aicoe-vizag@rtih.co.in TURNSTILE_SECRET=0x_xxx \
-  SITE_URL=https://cohort.rtih.co.in ALLOWED_ORIGINS=https://cohort.rtih.co.in
+  SITE_URL=https://cohort.aicoe-vizag.rtih.co.in ALLOWED_ORIGINS=https://cohort.aicoe-vizag.rtih.co.in
 supabase functions deploy
 ```
 If you skip Turnstile while testing, also set `ALLOW_NO_CAPTCHA=1`; without either, registration is refused. Remove it before going live.
@@ -75,8 +75,8 @@ After this, pushes to `main` that change `supabase/functions` redeploy them auto
 ### 5. Website on GitHub Pages
 1. Push this folder to a GitHub repository.
 2. Repo **Settings > Pages > Source: GitHub Actions**. Every push to `main` that changes `web/` redeploys the site.
-3. Optional custom domain: in Settings > Pages add `cohort.rtih.co.in`, and ask IT for a CNAME record pointing to `<your-org>.github.io`.
-4. Make the registration QR from the landing page address with the toolkit: `python3 make_qr.py https://cohort.rtih.co.in --out registration_qr`.
+3. Optional custom domain: in Settings > Pages add `cohort.aicoe-vizag.rtih.co.in`, and ask IT for a CNAME record pointing to `manageraicoe-vizag-art.github.io`.
+4. Make the registration QR from the landing page address with the toolkit: `python3 make_qr.py https://cohort.aicoe-vizag.rtih.co.in --out registration_qr`.
 
 ### 6. In the admin
 Sign in at `/admin.html` with your email, then:

@@ -3,19 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Register · AI Builders Cohort</title>
+<title>Register · RTIH AI CoE cohorts</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
 <header class="site"><div class="wrap"><div class="bar">
-  <a href="index.html" aria-label="Back to the programme page"><img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam"></a>
-  <a class="coe" href="index.html" aria-label="AI Builders Cohort home"><div class="coe-mark">AI CoE<span>.</span></div><div class="coe-sub mono"><b>AI Centre of Excellence</b><br>AI Builders Cohort · Register</div></a>
+  <a href="index.html" aria-label="All cohorts"><img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam"></a>
+  <a class="coe" href="index.html" aria-label="All cohorts"><div class="coe-mark">AI CoE<span>.</span></div><div class="coe-sub mono"><b>AI Centre of Excellence</b><br>Cohort registration</div></a>
 </div></div></header>
 <main class="wrap form" style="padding-bottom:40px">
   <h1>Register<span class="dot">.</span></h1>
   <p class="sub">Free, and takes about 3 minutes. You'll need your GitHub username.</p>
+  <div class="note" id="cohortBox" hidden><span class="hint">You are registering for</span><br><strong id="cohortTitle"></strong> <span class="hint" id="cohortDates"></span>
+    <br><a href="#" id="changeCohort" hidden>Choose another cohort</a></div>
   <div id="closed" class="errbox" hidden>Registration is closed.</div>
   <div class="steps" aria-hidden="true"><div data-s="1">1 · About you</div><div data-s="2">2 · Skills</div><div data-s="3">3 · Confirm</div></div>
   <p class="sr" id="stepLive" aria-live="polite"></p>
@@ -25,6 +27,7 @@
       <h2>About you</h2>
       <p class="sub">Use the details your college has on record.</p>
       <div class="grid">
+        <label class="f full" id="cohortWrap" hidden>Cohort <select name="cohort_id" id="cohort" required><option value="">Select a cohort</option></select><span class="err" data-for="cohort_id"></span></label>
         <label class="f full">College <select name="college_id" id="college" required><option value="">Select your college</option></select><span class="err" data-for="college_id"></span></label>
         <label class="f full">Full name <small>As it should appear on your certificate</small><input type="text" name="name" autocomplete="name" maxlength="80" required><span class="err" data-for="name"></span></label>
         <label class="f">College student ID <small>Roll or registration number</small><input type="text" name="student_id" maxlength="30" autocapitalize="characters" required><span class="err" data-for="student_id"></span></label>
@@ -66,6 +69,7 @@
     <h2>You're registered</h2>
     <p>Your reference number:</p><div class="ref" id="refNo"></div>
     <p id="doneText"></p>
+    <p><a id="doneLearn" href="learn.html">Your cohort page</a>: the session schedule, recordings and announcements. Sign in there with the same email.</p>
   </section>
   <footer class="site">Questions: <span id="contact">head.aicoe-vizag@rtih.co.in</span></footer>
 </main>

@@ -1,5 +1,8 @@
 // Shared helpers for every server function.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { UserError } from "./errors.ts";
+export { UserError } from "./errors.ts";
+export { multiline, RATINGS, safeText, str, todayIST } from "./text.ts";
 
 export const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -25,9 +28,6 @@ export function json(req: Request, body: unknown, status = 200): Response {
   });
 }
 
-/** A mistake the user can fix: shown to them as is. */
-export class UserError extends Error {}
-
 export function serve(handler: (req: Request, body: Record<string, any>) => Promise<unknown>) {
   Deno.serve(async (req) => {
     if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
@@ -44,6 +44,14 @@ export function serve(handler: (req: Request, body: Record<string, any>) => Prom
   });
 }
 
+/** A cohort by id (any status). Throws UserError when there is none. */
+export async function getCohort(id: string) {
+  const { data, error } = await db.from("cohorts").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new UserError("Cohort not found.");
+  return data;
+}
+
 export async function getSettings() {
   const { data, error } = await db.from("settings").select("*").eq("id", 1).single();
   if (error) throw error;
@@ -56,23 +64,13 @@ export function siteUrl(settings: { site_url?: string | null }, req?: Request): 
   return base.replace(/\/$/, "");
 }
 
-/** Today's date in India, as YYYY-MM-DD. */
-export function todayIST(): string {
-  return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-}
 
 export async function audit(actor: string, action: string, target: string | null, detail: unknown = null) {
   await db.from("audit_log").insert({ actor, action, target, detail });
 }
 
-/** Trimmed text with control characters (line breaks, tabs, carriage returns) replaced by spaces. */
-export const str = (v: unknown, max = 200): string =>
-  typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "";
 
-export const RATINGS = ["coding", "data", "ui", "writing", "presenting", "github_comfort"] as const;
 
-/** Text that a spreadsheet might read as a formula loses its leading = + - @. */
-export const safeText = (s: string): string => s.replace(/^[=+\-@]+/, "");
 
 export async function verifyTurnstile(token: string, ip: string | null): Promise<boolean> {
   const secret = Deno.env.get("TURNSTILE_SECRET");

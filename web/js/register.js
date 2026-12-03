@@ -1,5 +1,7 @@
 import { callFn, configured, esc, readPublic } from './api.js';
 import { TURNSTILE_SITE_KEY } from './config.js';
+import { fmtRange, phase } from './cohorts.js';
+import { DEMO_COHORTS } from './demo.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -8,7 +10,8 @@ const YEARS = ['1st year', '2nd year', '3rd year', '4th year', '5th year', 'PG']
 const BRANCHES = ['CSE', 'CSE (AI and ML)', 'AI and DS', 'IT', 'ECE', 'EEE', 'Mechanical', 'Civil', 'Chemical', 'MBA', 'MCA', 'Other'];
 const RATINGS = [['coding', 'Coding (Python or any language)'], ['data', 'Working with data (Excel, CSV, cleaning)'], ['ui', 'Design and user interfaces'],
   ['writing', 'Writing and documentation'], ['presenting', 'Presenting and explaining'], ['github_comfort', 'Git and GitHub']];
-let step = 1, colleges = [], widget = null;
+let step = 1, colleges = [], cohorts = [], widget = null;
+const wanted = new URLSearchParams(location.search).get('c') || '';
 
 // ---- page data
 YEARS.forEach((y) => $('#year').add(new Option(y, y)));
@@ -17,19 +20,51 @@ $('#ratings').innerHTML = RATINGS.map(([k, l]) => `<fieldset class="rate"><legen
   [1, 2, 3].map((v) => `<input type="radio" id="${k}${v}" name="${k}" value="${v}"><label for="${k}${v}">${v}</label>`).join('') + '</div></fieldset>').join('');
 $('#branch').addEventListener('change', (e) => { $('#branchOtherWrap').hidden = e.target.value !== 'Other'; });
 
-if (configured) {
-  try {
-    const [s] = await readPublic('settings?select=registration_open,deadline,contact&id=eq.1');
+// ---- which cohort: the one in the link (?c=), the only open one, or the student picks
+function closeForm(msg) { $('#closed').textContent = msg; $('#closed').hidden = false; form.hidden = true; $('.steps').hidden = true; }
+function showCohort(c) {
+  $('#cohortBox').hidden = false;
+  $('#cohortTitle').textContent = c.name;
+  $('#cohortDates').textContent = `· ${fmtRange(c.starts_on, c.ends_on)}`;
+  $('#cohortWrap').hidden = true;
+  form.cohort_id.value = c.id;
+  $('#changeCohort').hidden = cohorts.length < 2;
+  $('#doneLearn').href = `learn.html?c=${encodeURIComponent(c.id)}`;
+}
+function pickCohort() {
+  $('#cohortBox').hidden = true;
+  $('#cohortWrap').hidden = false;
+  form.cohort_id.value = '';
+}
+$('#changeCohort').addEventListener('click', (e) => { e.preventDefault(); pickCohort(); });
+$('#cohort').addEventListener('change', (e) => { const c = cohorts.find((x) => x.id === e.target.value); if (c) showCohort(c); });
+
+async function loadCohorts() {
+  const all = configured
+    ? await readPublic('cohorts?select=id,name,status,registration_deadline,starts_on,ends_on&status=eq.open&order=sort')
+    : DEMO_COHORTS;
+  return all.filter((c) => phase(c) === 'registering');
+}
+
+try {
+  if (!configured) {
+    $('#closed').textContent = 'Demo: the site is not connected to Supabase yet (edit js/config.js), so registering will not work.';
+    $('#closed').hidden = false;
+  }
+  cohorts = await loadCohorts();
+  cohorts.forEach((c) => $('#cohort').add(new Option(c.name, c.id)));
+  if (configured) {
+    const [s] = await readPublic('settings?select=contact&id=eq.1');
     colleges = await readPublic('colleges?select=id,name&active=eq.true&order=name');
     colleges.forEach((c) => $('#college').add(new Option(c.name, c.id)));
     if (s) $('#contact').textContent = s.contact;
-    const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
-    if (s && (!s.registration_open || (s.deadline && today > s.deadline))) { $('#closed').hidden = false; form.hidden = true; $('.steps').hidden = true; }
-  } catch (e) { $('#closed').textContent = e.message; $('#closed').hidden = false; }
-} else {
-  $('#closed').textContent = 'Demo: the site is not connected to Supabase yet (edit js/config.js).';
-  $('#closed').hidden = false;
-}
+  }
+  const chosen = cohorts.find((c) => c.id === wanted) ?? (cohorts.length === 1 ? cohorts[0] : null);
+  if (!cohorts.length) closeForm('No cohort is open for registration right now. See all cohorts on the home page.');
+  else if (wanted && !cohorts.some((c) => c.id === wanted)) closeForm('Registration for this cohort is closed. Other cohorts may be open: see the home page.');
+  else if (chosen) showCohort(chosen);
+  else pickCohort();
+} catch (e) { $('#closed').textContent = e.message; $('#closed').hidden = false; }
 
 // ---- validation
 const v = (n) => { const el = form.elements[n]; return el && typeof el.value === 'string' ? el.value.trim() : ''; };
@@ -42,6 +77,7 @@ function validate(s) {
   let ok = true;
   const need = (n, m) => { ok = setErr(n, v(n) ? '' : m) && ok; };
   if (s === 1) {
+    need('cohort_id', 'Choose the cohort you are registering for.');
     need('college_id', 'Choose your college.'); need('name', 'Enter your full name.'); need('student_id', 'Enter your college student ID.');
     need('year', 'Choose your year.'); need('branch', 'Choose your branch.');
     if (v('branch') === 'Other') need('branch_other', 'Enter your branch.');
@@ -76,7 +112,8 @@ form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagN
 
 function review() {
   const c = colleges.find((x) => x.id === v('college_id'));
-  const rows = [['College', c?.name], ['Name', v('name')], ['Student ID', v('student_id').toUpperCase()], ['Mobile', '+91 ' + v('phone')], ['Email', v('email').toLowerCase()],
+  const co = cohorts.find((x) => x.id === v('cohort_id'));
+  const rows = [['Cohort', co?.name], ['College', c?.name], ['Name', v('name')], ['Student ID', v('student_id').toUpperCase()], ['Mobile', '+91 ' + v('phone')], ['Email', v('email').toLowerCase()],
     ['Year · branch', `${v('year')} · ${branch()}`], ['GitHub', v('github')], ['Skills', RATINGS.map(([k, l]) => `${l.split(' (')[0]} ${rating(k)}`).join(', ')]];
   $('#review').innerHTML = rows.map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join('');
 }
@@ -96,7 +133,7 @@ form.addEventListener('submit', async (e) => {
   for (const s of [1, 2, 3]) if (!validate(s)) { if (s !== step) go(s); validate(s); return; }
   const btn = $('#submitBtn'), errBox = $('#submitErr');
   const data = {
-    college_id: v('college_id'), name: v('name'), student_id: v('student_id'), email: v('email'), phone: v('phone'), year: v('year'), branch: branch(),
+    cohort_id: v('cohort_id'), college_id: v('college_id'), name: v('name'), student_id: v('student_id'), email: v('email'), phone: v('phone'), year: v('year'), branch: branch(),
     github: v('github'), knows: v('knows'), consent_share_phone: form.consent_share_phone.checked, consent_startups: form.consent_startups.checked,
     consent_data: form.consent_data.checked,
     captcha: TURNSTILE_SITE_KEY && window.turnstile && typeof widget === 'string' && widget !== 'loading' ? window.turnstile.getResponse(widget) : '',
@@ -107,7 +144,7 @@ form.addEventListener('submit', async (e) => {
     const r = await callFn('register', data);
     form.hidden = true; $('.steps').hidden = true;
     $('#refNo').textContent = r.reference;
-    $('#doneText').textContent = `Your place is confirmed and we've emailed the details to ${data.email.toLowerCase()}. After registration closes we form teams of four and email you your team. Your team then buys its AI credit together (about ₹300 each on average).`;
+    $('#doneText').textContent = `Your place in ${r.cohort} is confirmed and we've emailed the details to ${data.email.toLowerCase()}. After registration closes we form teams of four and email you your team. Your team then buys its AI credit together (about ₹300 each on average).`;
     $('#done').hidden = false; $('#done').focus();
   } catch (err) {
     errBox.textContent = err.message; errBox.hidden = false;

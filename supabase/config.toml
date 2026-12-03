@@ -5,8 +5,17 @@ verify_jwt = false   # public: students are not signed in
 [functions.staff]
 verify_jwt = false   # the function itself checks the signed-in user and the staff list
 
+[functions.participant]
+verify_jwt = false   # the function itself checks the signed-in user's registration
+
+[functions.reminders]
+verify_jwt = false   # called by the cron job with x-cron-secret
+
 # Local development only (`supabase start`): sign-in links return to the site served on port 8080.
 # The hosted project's URLs are set in the dashboard (README, step 1.4).
 [auth]
 site_url = "http://127.0.0.1:8080"
-additional_redirect_urls = ["http://127.0.0.1:8080/admin.html", "http://localhost:8080/admin.html"]
+additional_redirect_urls = [
+  "http://127.0.0.1:8080/admin.html", "http://localhost:8080/admin.html",
+  "http://127.0.0.1:8080/learn.html", "http://localhost:8080/learn.html",
+]

@@ -44,9 +44,9 @@ select 'members' t, count(*) from students where team_id is not null;
 do $$ begin perform app_save_teams('ai-builders-jan-2027', 'col-a', jsonb_build_array(jsonb_build_object('number', 1, 'name', 'Team X',
   'members', jsonb_build_array(jsonb_build_object('student', (select id from students where status = 'registered' and college_id = 'col-a' limit 1), 'role', 'Data')))));
   raise exception 'unconfirmed accepted'; exception when raise_exception then raise notice 'unconfirmed refused: ok'; end $$;
-select app_store_team_key((select id from teams limit 1), 'sk-proj-abcdefghijklmnopqrstuvwxyz1234');
-select 'key last4' t, key_last4, app_get_team_key(id) = 'sk-proj-abcdefghijklmnopqrstuvwxyz1234' as roundtrip from teams;
-select app_store_team_key((select id from teams limit 1), 'sk-proj-zzzzzzzzzzzzzzzzzzzzzzzzzz9999');
+select app_store_team_key((select id from teams limit 1), 'placeholder-not-a-real-key-1234');
+select 'key last4' t, key_last4, app_get_team_key(id) = 'placeholder-not-a-real-key-1234' as roundtrip from teams;
+select app_store_team_key((select id from teams limit 1), 'placeholder-not-a-real-key-9999');
 select 'key rotated' t, key_last4 from teams;
 select 'deleted keys' t, app_delete_team_keys('ai-builders-jan-2027', 'col-a');
 reset role;

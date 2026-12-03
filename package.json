@@ -1,6 +1,7 @@
 {
   "name": "aicoe-cohort",
   "private": true,
+  "license": "MIT",
   "description": "RTIH AI CoE cohorts: registration, admin, sessions and recordings (GitHub Pages + Supabase)",
   "type": "module",
   "engines": { "node": ">=22.18" },

@@ -1,11 +1,14 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { callFn, esc } from './api.js';
+import { callFn, configured, esc } from './api.js';
+import { demoAdmin } from './demo-admin.js';
 import { KEY_ROLE, makeTeams, pickNames, refreshTeam } from './teams.js';
 import { fmtRange, phase, PHASE_LABEL } from './cohorts.js';
 import { attendanceBySession, attendanceCsv, istLabel } from './schedule.js';
 
-const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Until js/config.js is filled in, the admin opens without sign-in on sample data (js/demo-admin.js).
+const demo = configured ? null : demoAdmin(new URLSearchParams(location.search).get('as'));
+const sb = demo ? demo.sb : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
@@ -25,7 +28,7 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3500);
 }
 async function token() { return (await sb.auth.getSession()).data.session?.access_token; }
-async function staffCall(body) { return callFn('staff', body, await token()); }
+async function staffCall(body) { return demo ? demo.staff(body) : callFn('staff', body, await token()); }
 const collegeName = (id) => state.colleges.find((c) => c.id === id)?.name ?? id;
 const fmtDate = (d) => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 const statusLabel = (s) => STATUS[s] ?? s;
@@ -48,7 +51,8 @@ function dialog(title, bodyHtml, buttons = [{ label: 'Close', value: null, ghost
       $('#dlgFoot').appendChild(el);
     }
     $('#dlgClose').onclick = () => done(null);
-    d.onclose = () => resolve(null);
+    // The close event of a dialog that opened this one arrives after showModal(); it must not cancel this one.
+    d.onclose = () => { if (!d.open) resolve(null); };
     d.showModal();
   });
 }
@@ -84,6 +88,7 @@ async function onSession(session) {
   state.me = me;
   state.college = me.role === 'coordinator' ? me.college_id : '';
   $('#login').hidden = true; $('#app').hidden = false; $('#who').hidden = false;
+  if (demo) { $('#demoNote').hidden = false; $('#signOut').hidden = true; }
   $('#meLabel').textContent = `${email} · ${me.role === 'admin' ? 'RTIH admin' : 'Coordinator'}`;
   buildTabs();
   await loadAll();

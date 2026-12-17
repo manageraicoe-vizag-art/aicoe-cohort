@@ -1,0 +1,13 @@
+{
+  "name": "aicoe-cohort",
+  "private": true,
+  "license": "MIT",
+  "description": "RTIH AI CoE cohorts: registration, admin, sessions and recordings (GitHub Pages + Supabase)",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test \"tests/unit/*.test.*\"",
+    "test:db": "bash supabase/tests/run.sh",
+    "serve": "python3 -m http.server 8080 --directory web"
+  }
+}

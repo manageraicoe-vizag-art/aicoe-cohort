@@ -1,9 +1,10 @@
 \set ON_ERROR_STOP 1
+-- (the cohorts migration made one cohort, ai-builders-jan-2027, from the settings row)
 insert into colleges (id, name, payer, upi_id) values ('col-a', 'College A', 'students', 'a@bank'), ('col-b', 'College B', 'college', null);
 insert into colleges (id, name, active) values ('col-off', 'Hidden', false);
 insert into staff (email, role, college_id) values ('admin@rtih.test', 'admin', null), ('coord@a.test', 'coordinator', 'col-a');
-insert into students (college_id, name, student_id, email, phone, year, branch, github, coding, data, ui, writing, presenting, github_comfort, consent_data, status)
-select c, 'Student ' || i, 'S' || i, 's' || i || '@x.test', '9' || lpad(i::text, 9, '0'), '2nd year', 'CSE', 'gh' || i, 1 + i % 3, 2, 2, 2, 2, 2, true,
+insert into students (cohort_id, college_id, name, student_id, email, phone, year, branch, github, coding, data, ui, writing, presenting, github_comfort, consent_data, status)
+select 'ai-builders-jan-2027', c, 'Student ' || i, 'S' || i, 's' || i || '@x.test', '9' || lpad(i::text, 9, '0'), '2nd year', 'CSE', 'gh' || i, 1 + i % 3, 2, 2, 2, 2, 2, true,
   case when i % 5 = 0 then 'registered' else 'confirmed' end
 from generate_series(1, 12) i, lateral (select case when i <= 8 then 'col-a' else 'col-b' end c) x;
 insert into storage.objects (bucket_id, name) values ('payment-proofs', 'col-a/AB-00001.png'), ('payment-proofs', 'col-b/AB-00009.png');
@@ -34,20 +35,20 @@ reset role;
 
 -- 4. team save + keys as the server
 set role service_role;
-select 'save teams' t, app_save_teams('col-a', (
+select 'save teams' t, app_save_teams('ai-builders-jan-2027', 'col-a', (
   select jsonb_build_array(
     jsonb_build_object('number', 1, 'name', 'Team Godavari', 'members', jsonb_agg(jsonb_build_object('student', id, 'role', 'Data'))))
   from (select id from students where college_id = 'col-a' and status = 'confirmed' limit 4) s));
 select 'members' t, count(*) from students where team_id is not null;
 -- unconfirmed member must be refused
-do $$ begin perform app_save_teams('col-a', jsonb_build_array(jsonb_build_object('number', 1, 'name', 'Team X',
+do $$ begin perform app_save_teams('ai-builders-jan-2027', 'col-a', jsonb_build_array(jsonb_build_object('number', 1, 'name', 'Team X',
   'members', jsonb_build_array(jsonb_build_object('student', (select id from students where status = 'registered' and college_id = 'col-a' limit 1), 'role', 'Data')))));
   raise exception 'unconfirmed accepted'; exception when raise_exception then raise notice 'unconfirmed refused: ok'; end $$;
-select app_store_team_key((select id from teams limit 1), 'sk-proj-abcdefghijklmnopqrstuvwxyz1234');
-select 'key last4' t, key_last4, app_get_team_key(id) = 'sk-proj-abcdefghijklmnopqrstuvwxyz1234' as roundtrip from teams;
-select app_store_team_key((select id from teams limit 1), 'sk-proj-zzzzzzzzzzzzzzzzzzzzzzzzzz9999');
+select app_store_team_key((select id from teams limit 1), 'placeholder-not-a-real-key-1234');
+select 'key last4' t, key_last4, app_get_team_key(id) = 'placeholder-not-a-real-key-1234' as roundtrip from teams;
+select app_store_team_key((select id from teams limit 1), 'placeholder-not-a-real-key-9999');
 select 'key rotated' t, key_last4 from teams;
-select 'deleted keys' t, app_delete_team_keys('col-a');
+select 'deleted keys' t, app_delete_team_keys('ai-builders-jan-2027', 'col-a');
 reset role;
 select 'vault secrets after delete' t, count(*) from vault.secrets;
 -- duplicate payment reference blocked

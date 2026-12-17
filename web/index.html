@@ -3,188 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Builders Cohort · RTIH AI CoE</title>
-<meta name="description" content="A free 3-week online programme by RTIH Visakhapatnam: build and ship a real AI app with a team of four.">
+<title>Cohorts · RTIH AI CoE</title>
+<meta name="description" content="Free online AI cohorts from the RTIH AI Centre of Excellence, Visakhapatnam, open to anyone curious about AI, whatever their background.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css">
 <style>
-/* Landing page extras. The theme itself (colours, fonts, header, buttons) lives in css/site.css. */
-/* hero */
-.lp h1 { font-weight: 800; font-size: clamp(54px, 13vw, 104px); line-height: .88; letter-spacing: -.045em; text-transform: uppercase; margin: 30px 0 22px; }
-.lp h1 .dot { color: var(--accent); }
-.lp .lead { font-size: clamp(18px, 2.6vw, 22px); color: var(--ink); line-height: 1.4; max-width: 34ch; margin: 0 0 26px; }
-
-/* weeks */
-.weeks { border-top: 2px solid var(--rule); margin: 0 0 18px; }
-.week { display: grid; grid-template-columns: 160px 90px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.week b { font-weight: 800; font-size: 24px; letter-spacing: -.02em; text-transform: uppercase; }
-.week .mono { color: var(--accent-ink); font-size: 12px; font-weight: 700; }
-.week span:last-child { font-size: 17px; }
-@media (max-width: 560px) { .week { grid-template-columns: 1fr auto; } .week span:last-child { grid-column: 1 / -1; } }
-
-.live { display: flex; gap: 16px; align-items: center; border: 2px solid var(--rule); padding: 14px 16px; margin: 0 0 18px; }
-.live .tag { background: var(--night); color: var(--night-ink); padding: 6px 10px; font-size: 12px; font-weight: 700; flex: none; }
-
-/* facts */
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0 0 18px; }
-@media (max-width: 620px) { .facts { grid-template-columns: minmax(0, 1fr); } }
-.fact { border: 2px solid var(--rule); background: var(--panel); padding: 16px; }
-.fact b { display: block; font-weight: 800; font-size: 40px; line-height: 1; letter-spacing: -.03em; margin-bottom: 8px; }
-.fact span { font-size: 15px; font-weight: 500; line-height: 1.3; display: block; }
-.fact.hot { background: var(--accent); border-color: var(--accent); color: #121212; }
-
-/* how it works / cost */
-.section-label { font-size: 12px; font-weight: 700; color: var(--accent-ink); margin: 34px 0 10px; }
-.lp h2 { font-weight: 800; font-size: clamp(28px, 5vw, 38px); line-height: 1; letter-spacing: -.03em; text-transform: uppercase; margin: 0 0 16px; }
-.steps4 { counter-reset: s; display: grid; gap: 0; border-top: 2px solid var(--rule); }
-.steps4 li { list-style: none; counter-increment: s; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.steps4 li::before { content: "0" counter(s); font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--accent-ink); padding-top: 2px; }
-.steps4 { padding: 0; margin: 0; }
-.steps4 strong { display: block; font-size: 18px; }
-.steps4 small { color: var(--muted); font-size: 15px; }
-
-.top { font-size: 17px; line-height: 1.5; margin: 22px 0 0; }
-
-/* sample certificate: shown, not handed out */
-.cert-wrap { position: relative; max-width: 640px; margin: 0 auto; border: 2px solid var(--rule); background: #fff; box-shadow: 10px 10px 0 var(--rule);
-  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.cert { aspect-ratio: 794 / 1123; background: url('assets/sample-certificate.jpg') center / cover no-repeat; pointer-events: none; }
-.cert-shield { position: absolute; inset: 0; } /* sits on top so there is no image to right-click or drag */
-.cert-note { text-align: center; color: var(--muted); font-size: 14px; margin: 22px 0 0; }
-@media print { .cert-wrap { display: none !important; } }
-
-/* call to action, poster's black band */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 40px; align-items: stretch; margin-bottom: 30px; }
+/* Cohort list. The theme itself lives in css/site.css. */
+.lp h1 { font-weight: 800; font-size: clamp(48px, 11vw, 96px); line-height: .88; letter-spacing: -.045em; text-transform: uppercase; margin: 30px 0 18px; }
+.lp .lead { font-size: clamp(18px, 2.6vw, 22px); max-width: 40ch; margin: 0 0 30px; }
+.section-label { font-size: 12px; font-weight: 700; color: var(--accent-ink); margin: 34px 0 12px; }
+.cohorts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 18px; }
+.cohort { border: 2px solid var(--rule); background: var(--panel); padding: 20px; display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: var(--ink); }
+.cohort:hover { box-shadow: 8px 8px 0 var(--rule); transform: translate(-2px, -2px); }
+.cohort:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cohort .phase { align-self: flex-start; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 4px 8px; border: 2px solid var(--rule); }
+.cohort .phase.registering { background: var(--accent); border-color: var(--accent); color: #121212; }
+.cohort .phase.running { background: var(--night); color: var(--night-ink); }
+.cohort h2 { font-weight: 800; font-size: 26px; line-height: 1; letter-spacing: -.025em; text-transform: uppercase; margin: 0; }
+.cohort p { margin: 0; color: var(--muted); }
+.cohort .meta { display: grid; grid-template-columns: 1fr 1fr; border-top: 2px solid var(--rule); padding-top: 10px; margin-top: auto; }
+.cohort .meta small { display: block; font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); }
+.cohort .meta b { font-size: 16px; }
+.cohort .go { font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
+.empty { border: 2px dashed var(--line); padding: 24px; color: var(--muted); }
+/* Hero: heading on the left, "How it works" panel on the right (same grid as the cohort page) */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 40px; align-items: stretch; margin-bottom: 34px; }
 .hero > div:first-child { display: flex; flex-direction: column; justify-content: flex-end; }
 .hero .lead { margin-bottom: 0; }
-@media (max-width: 860px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
-.join { background: var(--night); color: var(--night-ink); padding: 28px 24px; margin-top: 30px; display: flex; flex-direction: column; }
-.join .btn { margin-top: auto; }
-.dates { display: grid; grid-template-columns: 1fr 1fr; border-top: 2px solid currentColor; border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent); margin: 0 0 20px; }
-.dates div { padding: 10px 0; }
-.dates div + div { border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding-left: 14px; }
-.dates small { display: block; font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
-.dates b { font-weight: 800; font-size: 22px; letter-spacing: -.02em; text-transform: uppercase; }
-.timer-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 8px; opacity: .85; }
-.timer { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 24px; }
-.timer div { border: 2px solid currentColor; padding: 10px 4px 8px; text-align: center; }
-.timer b { display: block; font-weight: 800; font-size: clamp(28px, 4vw, 38px); line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.timer span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-top: 6px; opacity: .75; }
-.timer[hidden], .timer-label:empty { display: none; }
-.join h2 { color: var(--accent); margin-bottom: 10px; }
-.join p { margin: 0 0 18px; font-size: 17px; }
-.join .btn { background: var(--accent); border-color: var(--accent); color: #121212; font-family: inherit; font-weight: 800; font-size: 19px; min-height: 56px; width: 100%; border-radius: 0; text-transform: uppercase; letter-spacing: .02em; }
-.join .btn:hover { filter: brightness(1.05); }
+.how { background: var(--night); color: var(--night-ink); padding: 28px 24px 12px; margin-top: 30px; }
+.how h2 { font-weight: 800; font-size: 30px; line-height: 1; letter-spacing: -.025em; text-transform: uppercase; color: var(--accent); margin: 0 0 16px; }
+.how ol { counter-reset: s; list-style: none; margin: 0; padding: 0; border-top: 2px solid currentColor; }
+.how li { counter-increment: s; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 13px 0; }
+.how li + li { border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+.how li::before { content: "0" counter(s); font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--accent); padding-top: 3px; }
+.how strong { display: block; font-size: 18px; line-height: 1.3; }
+.how span { display: block; font-size: 15px; opacity: .8; line-height: 1.4; }
+@media (max-width: 860px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; } .how { margin-top: 0; } }
 .lp footer.site { color: var(--muted); }
 .lp footer.site a { color: inherit; }
-.lp a:focus-visible, .lp .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body class="lp">
-<main class="wrap">
-  <header class="site"><div class="bar">
-    <div><img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam"></div>
-    <div class="coe">
-      <div class="coe-mark">AI CoE<span>.</span></div>
-      <div class="coe-sub mono"><b>AI Centre of Excellence</b><br>Online cohort · 3 weeks</div>
+<header class="site"><div class="wrap">
+  <div class="bar">
+    <a class="brand" href="index.html">
+      <img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam">
+      <span class="brand-text"><b>AI Centre of Excellence</b><span class="mono">Online cohorts</span></span>
+    </a>
+    <div class="row account">
+      <a class="btn small" id="signIn" href="login.html">Sign in</a>
+      <a class="mine" id="navMine" href="learn.html" hidden>My cohort</a>
+      <span class="hint" id="meLabel" hidden></span><button class="ghost small" id="signOut" hidden>Sign out</button>
     </div>
-  </div></header>
+  </div>
+</div></header>
+<main class="wrap">
 
   <section class="hero">
     <div>
-      <h1>3 weeks.<br>One live<br>AI app<span class="dot">.</span></h1>
-      <p class="lead">AI Builders Cohort: collect your own data, build an AI assistant that answers from it, and ship it to the RTIH showcase for anyone to try.</p>
+      <h1>Learn AI<br>by doing<span class="dot">.</span></h1>
+      <p class="lead">Free online AI cohorts from RTIH Visakhapatnam, open to anyone curious about AI, whatever your background. Learn through guided practice and live sessions, and earn a certificate.</p>
     </div>
-    <section class="join">
-      <h2>Join the cohort</h2>
-      <p>Free to join. Your team's AI credit is the only cost.</p>
-      <div class="dates">
-        <div><small class="mono">Register by</small><b>3 Jan 2027</b></div>
-        <div><small class="mono">Cohort starts</small><b>10 Jan 2027</b></div>
-      </div>
-      <p class="timer-label mono" id="timerLabel">Registration closes in</p>
-      <div class="timer" id="timer" role="timer" aria-live="off">
-        <div><b id="tD">--</b><span class="mono">Days</span></div>
-        <div><b id="tH">--</b><span class="mono">Hours</span></div>
-        <div><b id="tM">--</b><span class="mono">Mins</span></div>
-        <div><b id="tS">--</b><span class="mono">Secs</span></div>
-      </div>
-      <a class="btn" href="register.html" id="regBtn">Register now</a>
+    <section class="how" aria-labelledby="howTitle">
+      <h2 id="howTitle">How it works</h2>
+      <ol>
+        <li><div><strong>Pick a cohort</strong><span>Each one covers an area of AI and runs online for a few weeks.</span></div></li>
+        <li><div><strong>Register free</strong><span>It takes about 3 minutes.</span></div></li>
+        <li><div><strong>Learn every week</strong><span>Step-by-step guides, live sessions and recordings.</span></div></li>
+        <li><div><strong>Earn a certificate</strong><span>Each one has a unique ID, so anyone can check it with RTIH.</span></div></li>
+      </ol>
     </section>
   </section>
 
-  <div class="weeks">
-    <div class="week"><b>Week 1</b><span class="mono">Data</span><span>Build a search-ready database from your data</span></div>
-    <div class="week"><b>Week 2</b><span class="mono">RAG</span><span>Build an assistant that answers with sources</span></div>
-    <div class="week"><b>Week 3</b><span class="mono">Ship</span><span>Optimise it and publish it on the RTIH showcase</span></div>
-  </div>
+  <p class="errbox" id="loadErr" hidden></p>
+  <p class="note" id="demoNote" hidden>Demo: the site is not connected to Supabase yet (edit js/config.js), so these are sample cohorts.</p>
 
-  <div class="live"><span class="tag mono">Live</span><span><strong>Sundays, 11 am to 12 pm IST.</strong> Optional and recorded: a step-by-step guide covers everything.</span></div>
+  <section id="registering" hidden>
+    <p class="section-label mono">Open for registration</p>
+    <div class="cohorts"></div>
+  </section>
+  <section id="running" hidden>
+    <p class="section-label mono">Running or starting soon</p>
+    <div class="cohorts"></div>
+  </section>
+  <section id="completed" hidden>
+    <p class="section-label mono">Completed</p>
+    <div class="cohorts"></div>
+  </section>
+  <p class="empty" id="none" hidden>No cohorts are open right now. The next one is announced here and on the RTIH channels.</p>
 
-  <div class="facts">
-    <div class="fact"><b>Free</b><span>No course fee. Registration costs nothing.</span></div>
-    <div class="fact"><b>4</b><span>students per team, formed by us</span></div>
-    <div class="fact hot"><b>~₹300</b><span>average spend per person on your team's AI credit</span></div>
-  </div>
-
-  <p class="section-label mono">How it works</p>
-  <h2>Register. Team up. Build.</h2>
-  <ol class="steps4">
-    <li><div><strong>Register for free</strong><small>Takes about 3 minutes. Tell us your skills so we can build balanced teams.</small></div></li>
-    <li><div><strong>We form your team of four</strong><small>Mixed skills, from your college. You get an email with your teammates and roles.</small></div></li>
-    <li><div><strong>Your team buys its AI credit</strong><small>Talk it over and buy OpenAI API credit together. This is the one requirement to take part. Teams spend about ₹300 per person on average.</small></div></li>
-    <li><div><strong>Build and ship in 3 weeks</strong><small>Follow the weekly guides, join the live sessions if you like, and publish your app.</small></div></li>
-  </ol>
-
-  <p class="top"><strong>The top 25% of teams present at RTIH, Vizag,</strong> earn a special certificate and are recommended to RTIH startups hiring interns. Everyone who completes gets a verifiable certificate.</p>
-
-  <p class="section-label mono">What you earn</p>
-  <h2>Your certificate</h2>
-  <div class="cert-wrap" id="cert" aria-label="Sample certificate of completion from RTIH Visakhapatnam, with your name, college, team, project and GitHub profile" role="img">
-    <div class="cert"></div><div class="cert-shield"></div>
-  </div>
-  <p class="cert-note">Sample only. Yours carries your name, team, live project link and a QR code anyone can scan to verify it.</p>
-
+  <p style="margin-top:34px">Already registered? <a href="login.html">Sign in to your cohort page</a> for the session schedule, recordings and announcements.</p>
+  <section class="partners" aria-label="Supported by">
+    <p class="label">Supported by</p>
+    <ul>
+      <li><img src="assets/partners/meity.png" alt="MeitY, Government of India" width="154" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/indiaai.png" alt="IndiaAI" width="351" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/ap-govt.png" alt="Government of Andhra Pradesh" width="153" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/rtih-aicoe.png" alt="RTIH Visakhapatnam, AI Centre of Excellence" width="369" height="160" loading="lazy"></li>
+    </ul>
+  </section>
   <footer class="site">Questions: <span id="contact">head.aicoe-vizag@rtih.co.in</span> · <a href="admin.html">Staff sign-in</a></footer>
 </main>
-<script type="module">
-// keep the sample certificate on the page: no right-click save, drag-out or long-press save
-const cert = document.getElementById('cert');
-for (const ev of ['contextmenu', 'dragstart', 'selectstart']) cert.addEventListener(ev, (e) => e.preventDefault());
-
-// countdown: registration closes end of 3 Jan, cohort opens with the first live session on Sunday 10 Jan (IST)
-const REG_CLOSE = new Date('2027-01-03T23:59:59+05:30');
-const COHORT_START = new Date('2027-01-10T11:00:00+05:30');
-const regBtn = document.getElementById('regBtn');
-function closeRegistration() { regBtn.textContent = 'Registration is closed'; regBtn.removeAttribute('href'); regBtn.setAttribute('aria-disabled', 'true'); regBtn.style.opacity = '.55'; }
-const pad = (n) => String(n).padStart(2, '0');
-function tick() {
-  const now = Date.now();
-  let target, label;
-  if (now < REG_CLOSE) { target = REG_CLOSE; label = 'Registration closes in'; }
-  else if (now < COHORT_START) { target = COHORT_START; label = 'Cohort starts in'; closeRegistration(); }
-  else { document.getElementById('timerLabel').textContent = 'The cohort is live'; document.getElementById('timer').hidden = true; closeRegistration(); return false; }
-  document.getElementById('timerLabel').textContent = label;
-  const t = Math.max(0, Math.floor((target - now) / 1000));
-  document.getElementById('tD').textContent = pad(Math.floor(t / 86400));
-  document.getElementById('tH').textContent = pad(Math.floor(t / 3600) % 24);
-  document.getElementById('tM').textContent = pad(Math.floor(t / 60) % 60);
-  document.getElementById('tS').textContent = pad(t % 60);
-  return true;
-}
-if (tick()) { const id = setInterval(() => { if (!tick()) clearInterval(id); }, 1000); }
-
-import { readPublic, configured } from './js/api.js';
-if (configured) {
-  try {
-    const [s] = await readPublic('settings?select=deadline,registration_open,contact&id=eq.1');
-    if (s) {
-      document.getElementById('contact').textContent = s.contact;
-      if (!s.registration_open) closeRegistration();
-    }
-  } catch (e) { /* page still works with defaults */ }
-}
-</script>
+<script type="module" src="js/home.js"></script>
+<script type="module" src="js/account.js"></script>
 </body>
 </html>

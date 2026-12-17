@@ -1,79 +1,65 @@
-// Public: a student registers. Registration is free, so this is what gives them their place: they are saved
-// as "confirmed" (ready for team formation), emailed a welcome, and given their reference.
-import { db, getSettings, RATINGS, safeText, serve, str, todayIST, UserError, verifyTurnstile } from "../_shared/common.ts";
+// Public: a student registers for one cohort. Registration is free, so this is what gives them their place:
+// they are saved as "confirmed" (ready for team formation), emailed a welcome, and given their reference.
+import { db, getSettings, serve, str, UserError, verifyTurnstile } from "../_shared/common.ts";
+import { closedReason, seatsLeft } from "../_shared/cohorts.ts";
 import { emails, sendEmail } from "../_shared/email.ts";
+import { registration } from "../_shared/validate.ts";
 
 serve(async (req, b) => {
   const s = await getSettings();
-  if (!s.registration_open || (s.deadline && todayIST() > s.deadline)) throw new UserError("Registration is closed.");
+  const st = registration(b);
+
+  const { data: c } = await db.from("cohorts").select("*").eq("id", st.cohort_id).neq("status", "draft").maybeSingle();
+  if (!c) throw new UserError("Choose the cohort you are registering for.");
+  const closed = closedReason(c);
+  if (closed) throw new UserError(closed);
+
   if (!(await verifyTurnstile(str(b.captcha, 4000), req.headers.get("x-forwarded-for")))) {
     throw new UserError("Please complete the check that you are not a robot, then try again.");
   }
 
-  const { data: col } = await db.from("colleges").select("*").eq("id", str(b.college_id, 40)).eq("active", true).maybeSingle();
+  const { data: col } = await db.from("colleges").select("*").eq("id", st.college_id).eq("active", true).maybeSingle();
   if (!col) throw new UserError("Choose your college from the list.");
 
-  const st: Record<string, unknown> = {
-    college_id: col.id,
-    name: safeText(str(b.name, 80)),
-    student_id: safeText(str(b.student_id, 30)).toUpperCase(),
-    email: str(b.email, 100).toLowerCase(),
-    phone: str(b.phone, 20).replace(/\D/g, "").replace(/^91(?=\d{10}$)/, ""),
-    year: str(b.year, 30),
-    // (checked against the list below)
-    branch: safeText(str(b.branch, 60)),
-    github: str(b.github, 39).replace(/^@/, "").trim(),
-    knows: safeText(str(b.knows, 300).toLowerCase()) || null,
-    consent_share_phone: b.consent_share_phone === true,
-    consent_startups: b.consent_startups === true,
-    consent_data: b.consent_data === true,
-    status: "confirmed",
-  };
-  for (const k of RATINGS) st[k] = Number(b[k]);
-
-  // the same checks as the form, because the form can be bypassed
-  if ((st.name as string).length < 2) throw new UserError("Enter your full name.");
-  if (!st.student_id) throw new UserError("Enter your college student ID.");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email as string)) throw new UserError("Enter a valid email address.");
-  if (!/^[6-9]\d{9}$/.test(st.phone as string)) throw new UserError("Enter a 10-digit Indian mobile number.");
-  if (!["1st year", "2nd year", "3rd year", "4th year", "5th year", "PG"].includes(st.year as string) || !st.branch) throw new UserError("Choose your year and branch.");
-  if (!st.github) throw new UserError("Enter your GitHub username. Create one free at github.com.");
-  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(st.github as string)) throw new UserError("That GitHub username is not valid.");
-  if (RATINGS.some((k) => ![1, 2, 3].includes(st[k] as number))) throw new UserError("Rate yourself on every skill.");
-  if (!st.consent_data) throw new UserError("Please agree to the data notice so we can process your registration.");
-
+  // seats: the cohort's limit, then the college's limit within this cohort
+  if (c.seat_limit) {
+    const { count } = await db.from("students").select("id", { count: "exact", head: true })
+      .eq("cohort_id", c.id).neq("status", "withdrawn");
+    if (seatsLeft(c.seat_limit, count ?? 0) === 0) throw new UserError(`All seats in ${c.name} are taken. Contact ${s.contact} to join the waiting list.`);
+  }
   if (col.seat_limit) {
     const { count } = await db.from("students").select("id", { count: "exact", head: true })
-      .eq("college_id", col.id).neq("status", "withdrawn");
-    if ((count ?? 0) >= col.seat_limit) throw new UserError(`All seats for ${col.name} are taken. Contact ${s.contact} to join the waiting list.`);
+      .eq("cohort_id", c.id).eq("college_id", col.id).neq("status", "withdrawn");
+    if (seatsLeft(col.seat_limit, count ?? 0) === 0) throw new UserError(`All seats for ${col.name} are taken. Contact ${s.contact} to join the waiting list.`);
   }
 
-  const { data: row, error } = await db.from("students").insert(st).select("id, reference, name, github, college_id").single();
+  const { data: row, error } = await db.from("students").insert({ ...st, status: "confirmed" })
+    .select("id, reference, name, email, github, college_id, cohort_id").single();
   if (error) {
     if (error.code === "23505" && error.message.includes("students_email_uq")) {
-      // Already registered: resend their own link to their own inbox, reveal nothing here.
-      const { data: old } = await db.from("students").select("id, reference, name, github, college_id, status")
-        .eq("email", st.email).single();
+      // Already registered for this cohort: resend their own details to their own inbox, reveal nothing here.
+      const { data: old } = await db.from("students").select("id, reference, name, email, github, college_id, status")
+        .eq("cohort_id", c.id).eq("email", st.email).single();
       // at most one resend per address every 15 minutes, so the form can't be used to flood an inbox
       const since = new Date(Date.now() - 15 * 60000).toISOString();
       const { count: recent } = await db.from("email_log").select("id", { count: "exact", head: true })
         .eq("to_email", st.email).eq("kind", "registered_again").gte("created_at", since);
       if (old && !recent && old.status !== "withdrawn") {
         const { data: oc } = await db.from("colleges").select("*").eq("id", old.college_id).single();
-        const m = emails.welcome(old, oc ?? { name: "your college" }, s);
-        await sendEmail("registered_again", st.email as string, m.subject, m.text, { student_id: old.id, college_id: old.college_id });
+        const m = emails.welcome(old, oc ?? { name: "your college" }, c, s);
+        await sendEmail("registered_again", st.email, m.subject, m.text, { student_id: old.id, college_id: old.college_id, cohort_id: c.id });
       }
-      throw new UserError("This email is already registered. We've emailed its reference to that address (at most once every 15 minutes).");
+      throw new UserError(`This email is already registered for ${c.name}. We've emailed its reference to that address (at most once every 15 minutes).`);
     }
     if (error.code === "23505" && error.message.includes("students_sid_uq")) {
-      throw new UserError(`This student ID is already registered at ${col.name}. If that's wrong, email ${s.contact}.`);
+      throw new UserError(`This student ID is already registered at ${col.name} for ${c.name}. If that's wrong, email ${s.contact}.`);
     }
     if (error.code === "23514") throw new UserError("Some details are not valid. Please check the form.");
     throw error;
   }
 
-  const m = emails.welcome(row, col, s);
-  await sendEmail("registered", st.email as string, m.subject, m.text, { student_id: row.id, college_id: col.id });
+  const m = emails.welcome(row, col, c, s);
+  await sendEmail("registered", st.email, m.subject, m.text, { student_id: row.id, college_id: col.id, cohort_id: c.id });
 
-  return { reference: row.reference };
+  return { reference: row.reference, cohort: c.name };
 });

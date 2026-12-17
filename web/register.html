@@ -9,10 +9,19 @@
 <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-<header class="site"><div class="wrap"><div class="bar">
-  <a href="index.html" aria-label="All cohorts"><img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam"></a>
-  <a class="coe" href="index.html" aria-label="All cohorts"><div class="coe-mark">AI CoE<span>.</span></div><div class="coe-sub mono"><b>AI Centre of Excellence</b><br>Cohort registration</div></a>
-</div></div></header>
+<header class="site"><div class="wrap">
+  <div class="bar">
+    <a class="brand" href="index.html">
+      <img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam">
+      <span class="brand-text"><b>AI Centre of Excellence</b><span class="mono">Online cohorts</span></span>
+    </a>
+    <div class="row account">
+      <a class="btn small" id="signIn" href="login.html">Sign in</a>
+      <a class="mine" id="navMine" href="learn.html" hidden>My cohort</a>
+      <span class="hint" id="meLabel" hidden></span><button class="ghost small" id="signOut" hidden>Sign out</button>
+    </div>
+  </div>
+</div></header>
 <main class="wrap form" style="padding-bottom:40px">
   <h1>Register<span class="dot">.</span></h1>
   <p class="sub">Free, and takes about 3 minutes. You'll need your GitHub username.</p>
@@ -69,10 +78,20 @@
     <h2>You're registered</h2>
     <p>Your reference number:</p><div class="ref" id="refNo"></div>
     <p id="doneText"></p>
-    <p><a id="doneLearn" href="learn.html">Your cohort page</a>: the session schedule, recordings and announcements. Sign in there with the same email.</p>
+    <p>Your login details are in that email too. To see the session schedule, recordings and announcements, <a id="doneLearn" href="login.html">sign in to your cohort page</a> with the same email: we email you a one-time sign-in link, so there is no password.</p>
+  </section>
+  <section class="partners" aria-label="Supported by">
+    <p class="label">Supported by</p>
+    <ul>
+      <li><img src="assets/partners/meity.png" alt="MeitY, Government of India" width="154" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/indiaai.png" alt="IndiaAI" width="351" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/ap-govt.png" alt="Government of Andhra Pradesh" width="153" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/rtih-aicoe.png" alt="RTIH Visakhapatnam, AI Centre of Excellence" width="369" height="160" loading="lazy"></li>
+    </ul>
   </section>
   <footer class="site">Questions: <span id="contact">head.aicoe-vizag@rtih.co.in</span></footer>
 </main>
 <script type="module" src="js/register.js"></script>
+<script type="module" src="js/account.js"></script>
 </body>
 </html>

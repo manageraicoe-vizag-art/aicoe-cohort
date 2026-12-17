@@ -1,4 +1,4 @@
-// learn.html: a registered student's cohort page. They sign in with an email link (Supabase Auth); the
+// learn.html: a registered student's cohort page. They sign in on login.html with an email link (Supabase Auth); the
 // database's access rules then let them read their own registration, their own team's name, and the
 // published sessions, recordings and announcements of the cohorts they are registered for.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
@@ -6,6 +6,7 @@ import { callFn, configured, esc } from './api.js';
 import { fmtRange, phase, PHASE_LABEL, currentWeek } from './cohorts.js';
 import { attendanceSummary, canJoin, embedUrl, istLabel, split, until } from './schedule.js';
 import { downloadIcs } from './ics.js';
+import { drawAccount } from './account.js';
 import { DEMO_ANNOUNCEMENTS, DEMO_COHORTS, DEMO_SESSIONS } from './demo.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -20,16 +21,17 @@ if (configured) {
 }
 
 function fail(e) { $('#err').textContent = e.message ?? String(e); $('#err').hidden = false; }
-const show = (id) => { for (const s of ['login', 'none', 'app']) $(`#${s}`).hidden = s !== id; };
+const show = (id) => { for (const s of ['none', 'app']) $(`#${s}`).hidden = s !== id; };
 
-// ------------------------------------------------------------ sign-in
-$('#loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const email = $('#loginEmail').value.trim().toLowerCase();
-  const back = location.origin + location.pathname + (state.cohort ? `?c=${encodeURIComponent(state.cohort)}` : '');
-  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: back } });
-  $('#loginMsg').textContent = error ? error.message : `Check ${email} for a sign-in link. You can close this tab.`;
-});
+// ------------------------------------------------------------ sign-in (on login.html)
+/** Not signed in: go to the sign-in page, keeping the cohort, and say so if a sign-in link failed. */
+function toLogin() {
+  const q = new URLSearchParams();
+  if (state.cohort) q.set('c', state.cohort);
+  if (/(^|[#&])error/.test(location.hash)) q.set('link', 'expired');
+  const qs = q.toString();
+  location.replace(qs ? `login.html?${qs}` : 'login.html');
+}
 $('#signOut').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
 // ------------------------------------------------------------ data
@@ -161,10 +163,9 @@ function render() {
 
 // ------------------------------------------------------------ start
 async function start(session) {
-  if (!session) { show('login'); return; }
+  if (!session) { toLogin(); return; }
   state.email = session.user.email.toLowerCase();
-  $('#meLabel').textContent = state.email;
-  $('#signOut').hidden = false;
+  drawAccount(state.email);
   await loadMine();
   if (!state.cohorts.length) {
     $('#noneText').textContent = `${state.email} is not registered for any cohort. If you registered with another email, sign out and use that one.`;

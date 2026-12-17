@@ -10,28 +10,22 @@
 <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-<header class="site"><div class="wrap"><div class="bar">
-  <a href="index.html" aria-label="All cohorts"><img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam"></a>
-  <div class="row">
-    <span class="hint" id="meLabel"></span>
-    <button class="ghost small" id="signOut" hidden>Sign out</button>
-  </div>
-</div></div></header>
 
+<header class="site" data-account="page"><div class="wrap">
+  <div class="bar">
+    <a class="brand" href="index.html">
+      <img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam">
+      <span class="brand-text"><b>AI Centre of Excellence</b><span class="mono">Online cohorts</span></span>
+    </a>
+    <div class="row account">
+      <span class="hint" id="meLabel" hidden></span><button class="ghost small" id="signOut" hidden>Sign out</button>
+    </div>
+  </div>
+</div></header>
 <main class="wrap learn" style="padding-bottom:40px">
   <h1>Your cohort<span class="dot">.</span></h1>
   <p class="note" id="demoNote" hidden>Demo: the site is not connected to Supabase yet (edit js/config.js), so this shows a sample cohort.</p>
   <p class="errbox" id="err" role="alert" hidden></p>
-
-  <section id="login" class="card" style="max-width:520px" hidden>
-    <h2>Sign in</h2>
-    <p class="sub">Use the email you registered with. We'll send you a sign-in link; no password needed.</p>
-    <form id="loginForm" class="row" style="align-items:flex-end">
-      <label class="f" style="flex:1 1 240px">Email <input type="email" id="loginEmail" required autocomplete="email"></label>
-      <button type="submit">Send link</button>
-    </form>
-    <p id="loginMsg" class="hint" style="margin-top:12px" aria-live="polite"></p>
-  </section>
 
   <section id="none" class="card" hidden>
     <h2>No registration found</h2>
@@ -80,7 +74,16 @@
     </section>
   </section>
 
-  <footer class="site">Questions: <span id="contact">head.aicoe-vizag@rtih.co.in</span> · <a href="index.html">All cohorts</a></footer>
+  <section class="partners" aria-label="Supported by">
+    <p class="label">Supported by</p>
+    <ul>
+      <li><img src="assets/partners/meity.png" alt="MeitY, Government of India" width="154" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/indiaai.png" alt="IndiaAI" width="351" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/ap-govt.png" alt="Government of Andhra Pradesh" width="153" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/rtih-aicoe.png" alt="RTIH Visakhapatnam, AI Centre of Excellence" width="369" height="160" loading="lazy"></li>
+    </ul>
+  </section>
+  <footer class="site">Questions: <span id="contact">head.aicoe-vizag@rtih.co.in</span></footer>
 </main>
 <script type="module" src="js/learn.js"></script>
 </body>

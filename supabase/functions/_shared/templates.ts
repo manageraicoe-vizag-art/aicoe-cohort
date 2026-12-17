@@ -7,6 +7,7 @@ export type Mail = { subject: string; text: string };
 
 const sign = (s: S) => `\n\nQuestions: ${s.contact}\n\nRTIH AI Centre of Excellence, Visakhapatnam`;
 const learn = (s: S, c: S) => `${s.site_url ?? ""}/learn.html?c=${encodeURIComponent(c.id)}`;
+const login = (s: S, c: S) => `${s.site_url ?? ""}/login.html?c=${encodeURIComponent(c.id)}`;
 const fmtDay = (d: string | null | undefined) => {
   if (!d) return "to be announced";
   const [y, m, day] = d.split("-").map(Number);
@@ -28,8 +29,10 @@ What happens next:
   2. Your team buys its own OpenAI API credit together. This is the one requirement to take part; teams spend about Rs 300 per person on average.
   3. Live sessions: ${c.session_info}. Each week's guide covers everything, so attending is optional. Recordings are posted afterwards.
 
-Your cohort page, with the session schedule, recordings and announcements: ${learn(s, c)}
-Sign in there with this email address.
+Your login details, for your cohort page (session schedule, live-session links, recordings and announcements):
+  Sign-in page: ${login(s, c)}
+  Login email:  ${st.email}
+  Password:     none. Enter your login email on the sign-in page and we'll email you a one-time sign-in link.
 
 We'll use your GitHub profile (github.com/${st.github ?? ""}) for your team's repository and your certificate.${sign(s)}`,
   }),

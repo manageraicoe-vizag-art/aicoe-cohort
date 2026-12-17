@@ -7,13 +7,15 @@ const c = { id: "ai-builders-jan-2027", name: "AI Builders", starts_on: "2027-01
   session_info: "Sundays, 11 am IST", session_link: "https://meet.example/abc", guide_link: null };
 const st = { name: "Kiran Kumar", reference: "AB-00042", github: "kiran-k", email: "kiran@x.test", team_role: "Data", phone: "9876543210" };
 
-test("welcome names the cohort, the start date and the cohort page", () => {
+test("welcome names the cohort, the start date and the login details", () => {
   const m = emails.welcome(st, { name: "GVP" }, c, s);
   assert.equal(m.subject, "AI Builders: you're registered (AB-00042)");
   assert.match(m.text, /^Hi Kiran,/);
   assert.match(m.text, /starts on 10 Jan 2027/);
   assert.match(m.text, /teams of 4 from GVP/);
-  assert.match(m.text, /https:\/\/cohort\.example\/learn\.html\?c=ai-builders-jan-2027/);
+  assert.match(m.text, /Sign-in page: https:\/\/cohort\.example\/login\.html\?c=ai-builders-jan-2027/);
+  assert.match(m.text, /Login email: +kiran@x\.test/);
+  assert.match(m.text, /one-time sign-in link/);
   assert.match(m.text, /Questions: head@rtih\.test/);
 });
 

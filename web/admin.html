@@ -10,18 +10,25 @@
 <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-<header class="site"><div class="wide"><div class="bar">
-  <div class="row" style="gap:20px"><img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam"><a class="coe sm" href="index.html" aria-label="AI Builders Cohort home"><div class="coe-mark">AI CoE<span>.</span></div><div class="coe-sub mono"><b>AI Centre of Excellence</b><br>Cohort admin</div></a></div>
-  <div class="row" id="who" hidden>
-    <label class="sr" for="cohortPick">Cohort</label>
-    <select id="cohortPick" style="width:auto;min-width:220px"></select>
-    <label class="sr" for="collegePick">College</label>
-    <select id="collegePick" style="width:auto;min-width:200px"></select>
-    <span class="hint" id="meLabel"></span>
-    <button class="ghost small" id="signOut">Sign out</button>
-  </div>
-</div></div></header>
 
+<header class="site"><div class="wide">
+  <div class="bar">
+    <a class="brand" href="index.html">
+      <img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam">
+      <span class="brand-text"><b>AI Centre of Excellence</b><span class="mono">Online cohorts</span></span>
+    </a>
+    <div class="row account" id="account" hidden><span class="hint" id="meLabel"></span><button class="ghost small" id="signOut">Sign out</button></div>
+  </div>
+  <nav class="subnav" aria-label="Site">
+    <div class="links"><a href="admin.html" aria-current="page">Cohort admin</a></div>
+    <div class="row tools" id="who" hidden>
+      <label class="sr" for="cohortPick">Cohort</label>
+      <select id="cohortPick" style="width:auto;min-width:220px"></select>
+      <label class="sr" for="collegePick">College</label>
+      <select id="collegePick" style="width:auto;min-width:200px"></select>
+    </div>
+  </nav>
+</div></header>
 <main class="wide" style="padding-top:20px;padding-bottom:40px">
   <section id="login" class="card" style="max-width:460px;margin:40px auto" hidden>
     <h2>Sign in</h2>

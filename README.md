@@ -14,6 +14,7 @@ web/                       the website (GitHub Pages)
   index.html               home: every open, running and completed cohort
   cohort.html?c=<id>       one cohort's page (the poster QR opens this)
   register.html?c=<id>     registration (3 steps)
+  login.html?c=<id>        participants sign in: an emailed one-time link, no password
   learn.html?c=<id>        participants: schedule, live-session links, recordings, announcements
   admin.html               staff sign-in and admin
   js/config.js             the only file to edit: Supabase address, public key, robot-check key
@@ -36,12 +37,12 @@ tests/unit/                unit tests (node --test, no dependencies)
 | Step | Who | What happens | Email |
 | --- | --- | --- | --- |
 | 0 | RTIH admin | Adds a cohort (dates, weekly outline, session line, team size) and opens it | |
-| 1 | Student | Scans the QR, reads the cohort page, registers with their GitHub username. Registration is free, so this gives them their place | "You're registered": reference, what happens next |
+| 1 | Student | Scans the QR, reads the cohort page, registers with their GitHub username. Registration is free, so this gives them their place | "You're registered": reference, what happens next, login details (sign-in page and login email) |
 | 2 | RTIH admin | Per college: generate teams (mixed by skill, friends apart, GitHub-ready key holder, automatic team names), adjust, save, publish | "You're in Team Godavari": teammates, roles, how to start |
 | 3 | RTIH admin | Pastes each team's OpenAI key (stored encrypted), sends keys | Key email to the team's Infra and testing person only |
 | 4 | RTIH admin | Plans the weekly live sessions, publishes them and sends a reminder before each | "Week 1 live: Data, Sun 10 Jan, 11:00 am IST" with the joining link |
 | 5 | RTIH admin | After each session: adds the recording link, emails it, and pastes the meeting's participant list for attendance | "Recording of Week 1 live: Data" |
-| 6 | Student | Signs in on learn.html with their email: schedule, join button (opens 15 minutes before), recordings, announcements, own attendance. Can correct their GitHub username, or withdraw before teams are published | |
+| 6 | Student | Signs in on login.html with their email (we email a one-time sign-in link; there is no password), which opens learn.html: schedule, join button (opens 15 minutes before), recordings, announcements, own attendance. Can correct their GitHub username, or withdraw before teams are published | |
 
 There is no course fee. Each team buys its own OpenAI API credit after teams are formed; that is the one requirement to take part, and teams spend about ₹300 per person on average. The team email tells them.
 

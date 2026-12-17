@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign in · RTIH AI CoE cohorts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+<style>
+/* Sign-in page: heading on the left, the form on the right (the same grid as the home and cohort pages) */
+.signin-page { display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-areas: "head card" "steps card"; column-gap: 40px; align-items: start; margin: 0 0 10px; }
+.signin-page > .head { grid-area: head; }
+.signin-page > .how-signin { grid-area: steps; }
+.signin-page > .signin-card { grid-area: card; }
+/* on a phone the form comes straight after the heading, and the steps after the form */
+@media (max-width: 860px) { .signin-page { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "card" "steps"; } .signin-card { margin: 0 0 28px; } }
+.signin-page h1 { font-size: clamp(54px, 13vw, 104px); line-height: .88; margin: 30px 0 22px; }
+.signin-page .lead { font-size: clamp(18px, 2.6vw, 22px); line-height: 1.4; max-width: 30ch; margin: 0 0 24px; }
+.how-signin { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--rule); max-width: 520px; }
+.how-signin li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.how-signin li > span:first-child { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--accent-ink); padding-top: 3px; }
+.how-signin strong { display: block; font-size: 17px; }
+.how-signin p { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
+.signin-card { margin-top: 30px; }
+.signin-card h2 { margin: 0 0 6px; }
+.signin-card form { display: grid; gap: 14px; }
+.signin-card button { width: 100%; }
+.signin-card .note { margin: 0 0 16px; }
+.signin-card .msg { margin: 0; min-height: 1.4em; }
+.signin-card .msg.err { color: var(--err); }
+.after { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.after p { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <div class="bar">
+    <a class="brand" href="index.html">
+      <img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam">
+      <span class="brand-text"><b>AI Centre of Excellence</b><span class="mono">Online cohorts</span></span>
+    </a>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="signin-page">
+    <div class="head">
+      <h1>Sign in<span class="dot">.</span></h1>
+      <p class="lead">To your cohort page: live-session links, recordings, announcements and your team.</p>
+    </div>
+    <ol class="how-signin">
+        <li><span>01</span><div><strong>Enter the email you registered with</strong><p>It's the address your "you're registered" email went to.</p></div></li>
+        <li><span>02</span><div><strong>Open the link we email you</strong><p>There is no password. Each link signs you in once, on the device where you open it.</p></div></li>
+        <li><span>03</span><div><strong>You stay signed in</strong><p>On that device, until you sign out.</p></div></li>
+    </ol>
+
+    <section class="card signin-card" aria-labelledby="signinTitle">
+      <p class="note" id="expired" hidden>That sign-in link has expired or was already used. Enter your email to get a new one.</p>
+      <p class="note" id="demoNote" hidden>Demo: the site is not connected to Supabase yet (edit js/config.js), so sign-in is off. <a href="learn.html">See the sample cohort page</a>.</p>
+
+      <div id="ask">
+        <h2 id="signinTitle">Get a sign-in link</h2>
+        <p class="sub">We'll email it to you. No password needed.</p>
+        <form id="loginForm" novalidate>
+          <label class="f">Email <input type="email" id="loginEmail" name="email" required autocomplete="email" inputmode="email" spellcheck="false"></label>
+          <button type="submit" id="sendBtn">Email me a sign-in link</button>
+          <p class="msg hint" id="loginMsg" role="alert" aria-live="polite"></p>
+        </form>
+      </div>
+
+      <div id="sent" hidden tabindex="-1">
+        <h2>Check your inbox</h2>
+        <p>We've sent a sign-in link to <strong id="sentTo"></strong>. Open it on the device you want to use: it takes you straight to your cohort page.</p>
+        <p class="hint">Nothing after a few minutes? Check your spam folder and that this is the email you registered with. <a href="#" id="again">Send another link</a> or <a href="#" id="other">use a different email</a>.</p>
+        <p class="msg hint" id="againMsg" aria-live="polite"></p>
+      </div>
+
+      <div class="after hint">
+        <p>Not registered yet? <a href="index.html">See the open cohorts</a>.</p>
+        <p>RTIH staff and college coordinators: <a href="admin.html">sign in to the admin</a>.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="partners" aria-label="Supported by">
+    <p class="label">Supported by</p>
+    <ul>
+      <li><img src="assets/partners/meity.png" alt="MeitY, Government of India" width="154" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/indiaai.png" alt="IndiaAI" width="351" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/ap-govt.png" alt="Government of Andhra Pradesh" width="153" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/rtih-aicoe.png" alt="RTIH Visakhapatnam, AI Centre of Excellence" width="369" height="160" loading="lazy"></li>
+    </ul>
+  </section>
+  <footer class="site">Questions: <span id="contact">head.aicoe-vizag@rtih.co.in</span></footer>
+</main>
+<script type="module" src="js/login.js"></script>
+</body>
+</html>

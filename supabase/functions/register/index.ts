@@ -34,11 +34,11 @@ serve(async (req, b) => {
   }
 
   const { data: row, error } = await db.from("students").insert({ ...st, status: "confirmed" })
-    .select("id, reference, name, github, college_id, cohort_id").single();
+    .select("id, reference, name, email, github, college_id, cohort_id").single();
   if (error) {
     if (error.code === "23505" && error.message.includes("students_email_uq")) {
       // Already registered for this cohort: resend their own details to their own inbox, reveal nothing here.
-      const { data: old } = await db.from("students").select("id, reference, name, github, college_id, status")
+      const { data: old } = await db.from("students").select("id, reference, name, email, github, college_id, status")
         .eq("cohort_id", c.id).eq("email", st.email).single();
       // at most one resend per address every 15 minutes, so the form can't be used to flood an inbox
       const since = new Date(Date.now() - 15 * 60000).toISOString();

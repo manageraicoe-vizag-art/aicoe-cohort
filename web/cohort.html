@@ -77,23 +77,27 @@
 .join .btn { background: var(--accent); border-color: var(--accent); color: #121212; font-family: inherit; font-weight: 800; font-size: 19px; min-height: 56px; width: 100%; border-radius: 0; text-transform: uppercase; letter-spacing: .02em; }
 .join .btn:hover { filter: brightness(1.05); }
 .lp footer.site { color: var(--muted); }
-.back { display: inline-block; margin: 18px 0 0; font-size: 14px; }
 .notfound { margin: 40px 0; }
 .lp footer.site a { color: inherit; }
 .lp a:focus-visible, .lp .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body class="lp">
-<main class="wrap">
-  <header class="site"><div class="bar">
-    <a href="index.html" aria-label="All cohorts"><img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam"></a>
-    <a class="coe" href="index.html" aria-label="All cohorts">
-      <div class="coe-mark">AI CoE<span>.</span></div>
-      <div class="coe-sub mono"><b>AI Centre of Excellence</b><br>Online cohort<span id="weeksLabel"></span></div>
+<header class="site"><div class="wrap">
+  <div class="bar">
+    <a class="brand" href="index.html">
+      <img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam">
+      <span class="brand-text"><b>AI Centre of Excellence</b><span class="mono">Online cohorts</span></span>
     </a>
-  </div></header>
+    <div class="row account">
+      <a class="btn small" id="signIn" href="login.html">Sign in</a>
+      <a class="mine" id="navMine" href="learn.html" hidden>My cohort</a>
+      <span class="hint" id="meLabel" hidden></span><button class="ghost small" id="signOut" hidden>Sign out</button>
+    </div>
+  </div>
+</div></header>
+<main class="wrap">
 
-  <a class="back mono" href="index.html">&larr; All cohorts</a>
   <div class="errbox notfound" id="notFound" hidden>This cohort was not found. <a href="index.html">See all cohorts</a>.</div>
 
   <div id="page">
@@ -145,19 +149,29 @@
     <li><div><strong>Build and ship<span id="weeksShip"></span></strong><small>Follow the weekly guides, join the live sessions if you like, and publish your app.</small></div></li>
   </ol>
 
-  <p class="top"><strong>The top 25% of teams present at RTIH, Vizag,</strong> earn a special certificate and are recommended to RTIH startups hiring interns. Everyone who completes gets a verifiable certificate.</p>
+  <p class="top"><strong>The top 25% of teams present at RTIH, Vizag,</strong> earn a special certificate and are recommended to RTIH startups hiring interns. Everyone who completes gets a certificate.</p>
 
   <p class="section-label mono">What you earn</p>
   <h2>Your certificate</h2>
   <div class="cert-wrap" id="cert" aria-label="Sample certificate of completion from RTIH Visakhapatnam, with your name, college, team, project and GitHub profile" role="img">
     <div class="cert"></div><div class="cert-shield"></div>
   </div>
-  <p class="cert-note">Sample only. Yours carries your name, team, live project link and a QR code anyone can scan to verify it.</p>
+  <p class="cert-note">Sample only. Yours carries your name, college, team, live project link and a unique certificate ID. To check a certificate, email head.aicoe-vizag@rtih.co.in with its ID.</p>
 
   </div>
 
+  <section class="partners" aria-label="Supported by">
+    <p class="label">Supported by</p>
+    <ul>
+      <li><img src="assets/partners/meity.png" alt="MeitY, Government of India" width="154" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/indiaai.png" alt="IndiaAI" width="351" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/ap-govt.png" alt="Government of Andhra Pradesh" width="153" height="160" loading="lazy"></li>
+      <li><img src="assets/partners/rtih-aicoe.png" alt="RTIH Visakhapatnam, AI Centre of Excellence" width="369" height="160" loading="lazy"></li>
+    </ul>
+  </section>
   <footer class="site">Questions: <span id="contact">head.aicoe-vizag@rtih.co.in</span> · <a href="admin.html">Staff sign-in</a></footer>
 </main>
 <script type="module" src="js/cohort-page.js"></script>
+<script type="module" src="js/account.js"></script>
 </body>
 </html>

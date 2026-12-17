@@ -29,7 +29,7 @@ function showCohort(c) {
   $('#cohortWrap').hidden = true;
   form.cohort_id.value = c.id;
   $('#changeCohort').hidden = cohorts.length < 2;
-  $('#doneLearn').href = `learn.html?c=${encodeURIComponent(c.id)}`;
+  $('#doneLearn').href = `login.html?c=${encodeURIComponent(c.id)}`;
 }
 function pickCohort() {
   $('#cohortBox').hidden = true;

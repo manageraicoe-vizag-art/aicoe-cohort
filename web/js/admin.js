@@ -74,7 +74,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
 $('#signOut').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
 async function onSession(session) {
-  if (!session) { $('#login').hidden = false; $('#app').hidden = true; $('#who').hidden = true; return; }
+  if (!session) { $('#login').hidden = false; $('#app').hidden = true; $('#who').hidden = true; $('#account').hidden = true; return; }
   if (state.started) return;
   const email = session.user.email.toLowerCase();
   const { data: me } = await sb.from('staff').select('*').eq('email', email).maybeSingle();
@@ -87,7 +87,7 @@ async function onSession(session) {
   state.started = true;
   state.me = me;
   state.college = me.role === 'coordinator' ? me.college_id : '';
-  $('#login').hidden = true; $('#app').hidden = false; $('#who').hidden = false;
+  $('#login').hidden = true; $('#app').hidden = false; $('#who').hidden = false; $('#account').hidden = false;
   if (demo) { $('#demoNote').hidden = false; $('#signOut').hidden = true; }
   $('#meLabel').textContent = `${email} · ${me.role === 'admin' ? 'RTIH admin' : 'Coordinator'}`;
   buildTabs();

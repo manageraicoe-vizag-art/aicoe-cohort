@@ -30,7 +30,6 @@ function closeRegistration(text = 'Registration is closed') {
 function render(c) {
   document.title = `${c.name} · RTIH AI CoE`;
   const w = weeks(c);
-  $('#weeksLabel').textContent = w ? ` · ${w} weeks` : '';
   $('#weeksShip').textContent = w ? ` in ${w} weeks` : '';
   $('#cohortName').textContent = c.name;
   const headline = c.headline || c.name;

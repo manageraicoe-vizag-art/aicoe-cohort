@@ -1,7 +1,6 @@
-// cohort.html?c=<cohort id>: one cohort's page, filled from the database (or the demo data).
-import { readPublic, configured, esc } from './api.js';
+// cohort.html?c=<cohort id>: one cohort's page, filled from the database.
+import { readPublic, configured, esc, NOT_CONFIGURED } from './api.js';
 import { countdownTarget, fmtDay, phase, remaining, weeks } from './cohorts.js';
-import { DEMO_COHORTS, DEMO_SESSIONS } from './demo.js';
 import { istLabel } from './schedule.js';
 
 const $ = (s) => document.querySelector(s);
@@ -12,7 +11,7 @@ const cert = $('#cert');
 for (const ev of ['contextmenu', 'dragstart', 'selectstart']) cert.addEventListener(ev, (e) => e.preventDefault());
 
 async function load() {
-  if (!configured) return DEMO_COHORTS.find((c) => c.id === id) ?? (id ? null : DEMO_COHORTS[0]);
+  if (!configured) throw new Error(NOT_CONFIGURED);
   if (!/^[a-z0-9-]{3,40}$/.test(id)) return null;
   const [c] = await readPublic(`cohorts?select=*&id=eq.${encodeURIComponent(id)}`);
   try {
@@ -61,9 +60,7 @@ function render(c) {
 
 // The public schedule: titles and times only. Joining links and recordings are on learn.html.
 async function loadSchedule(c) {
-  const rows = configured
-    ? await readPublic(`session_schedule?select=id,week,title,kind,starts_at,duration_min,summary,has_recording&cohort_id=eq.${encodeURIComponent(c.id)}&kind=eq.live&order=starts_at`)
-    : (DEMO_SESSIONS[c.id] ?? []).filter((s) => s.kind === 'live').map((s) => ({ ...s, has_recording: Boolean(s.recording_url) }));
+  const rows = await readPublic(`session_schedule?select=id,week,title,kind,starts_at,duration_min,summary,has_recording&cohort_id=eq.${encodeURIComponent(c.id)}&kind=eq.live&order=starts_at`);
   if (!rows.length) return;
   const now = Date.now();
   $('#schedule').innerHTML = rows.map((s) => {

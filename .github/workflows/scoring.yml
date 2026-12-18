@@ -1,0 +1,61 @@
+# Scores every team's week on GitHub after each Saturday deadline and checks again after the Wednesday late
+# window; after the last week, judges every team's project and selects the top teams (scoring/run.ts). Runs every
+# morning at 6:00 am IST and only does what is due; run it by hand from the Actions tab to score a week or judge
+# the teams again.
+#
+# Repo secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SCORING_GITHUB_TOKEN (the checker account's token),
+#               AI_API_KEY (without it only the rules are checked, and there is no final judging or selection).
+# Repo variables: AI_MODEL, AI_BASE_URL (any OpenAI-compatible API, e.g. https://api.x.ai/v1), and optionally
+#               AI_PRICE_IN, AI_PRICE_OUT (USD per million tokens) to print what each run cost.
+name: Score teams
+on:
+  schedule:
+    - cron: '30 0 * * *'   # 00:30 UTC = 6:00 am IST
+  workflow_dispatch:
+    inputs:
+      cohort: { description: 'Cohort id (empty: every running cohort)', required: false }
+      week: { description: 'Week number (with a cohort)', required: false }
+      team: { description: 'One team id (optional)', required: false }
+      judge: { description: 'Only the final judging (with a cohort)', type: boolean, default: false }
+      force: { description: 'Score or judge again even if done', type: boolean, default: false }
+      dry_run: { description: 'Print, save nothing', type: boolean, default: false }
+concurrency:
+  group: scoring
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GITHUB_TOKEN: ${{ secrets.SCORING_GITHUB_TOKEN }}
+      AI_API_KEY: ${{ secrets.AI_API_KEY }}
+      AI_MODEL: ${{ vars.AI_MODEL }}
+      AI_BASE_URL: ${{ vars.AI_BASE_URL }}
+      AI_PRICE_IN: ${{ vars.AI_PRICE_IN }}
+      AI_PRICE_OUT: ${{ vars.AI_PRICE_OUT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Score
+        env:
+          IN_COHORT: ${{ inputs.cohort }}
+          IN_WEEK: ${{ inputs.week }}
+          IN_TEAM: ${{ inputs.team }}
+          IN_JUDGE: ${{ inputs.judge }}
+          IN_FORCE: ${{ inputs.force }}
+          IN_DRY: ${{ inputs.dry_run }}
+        run: |
+          set --
+          [ -n "$IN_COHORT" ] && set -- "$@" --cohort "$IN_COHORT"
+          [ -n "$IN_WEEK" ] && set -- "$@" --week "$IN_WEEK"
+          [ -n "$IN_TEAM" ] && set -- "$@" --team "$IN_TEAM"
+          [ "$IN_JUDGE" = "true" ] && set -- "$@" --judge
+          [ "$IN_FORCE" = "true" ] && set -- "$@" --force
+          [ "$IN_DRY" = "true" ] && set -- "$@" --dry-run
+          node scoring/run.ts "$@"

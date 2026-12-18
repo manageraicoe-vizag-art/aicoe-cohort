@@ -1,14 +1,14 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { callFn, configured, esc } from './api.js';
-import { demoAdmin } from './demo-admin.js';
+import { callFn, configured, esc, NOT_CONFIGURED } from './api.js';
 import { KEY_ROLE, makeTeams, pickNames, refreshTeam } from './teams.js';
 import { fmtRange, phase, PHASE_LABEL } from './cohorts.js';
 import { attendanceBySession, attendanceCsv, istLabel } from './schedule.js';
+import { keyBadge, repoBadge, teamReady } from './setup.js';
+import { cohortResults, DEFAULT_DELIVERABLES, DELIVERY, MEMBER_PARTS, selection, TEAM_PARTS, weights } from './scoring.js';
 
-// Until js/config.js is filled in, the admin opens without sign-in on sample data (js/demo-admin.js).
-const demo = configured ? null : demoAdmin(new URLSearchParams(location.search).get('as'));
-const sb = demo ? demo.sb : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Until js/config.js is filled in, the admin only says so (see the end of this file).
+const sb = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
@@ -17,9 +17,11 @@ const STUDENT_COLS = 'id, reference, cohort_id, college_id, name, student_id, em
 const STATUS = { confirmed: 'Registered', withdrawn: 'Withdrawn' };
 const SKILLS = [['coding', 'Code'], ['data', 'Data'], ['ui', 'UI'], ['writing', 'Write'], ['presenting', 'Present'], ['github_comfort', 'Git']];
 
-const TEAM_COLS = 'id, cohort_id, college_id, number, name, status, key_last4, key_sent_at, published_at, created_at';
+const TEAM_COLS = 'id, cohort_id, college_id, number, name, status, key_last4, key_sent_at, published_at, created_at, ' +
+  'leader_id, repo_url, repo_status, repo_missing, repo_checked_at, key_status, key_checked_at, key_submitted_by, setup_reminded_at, checkin_reminded_week';
 
-const state = { me: null, cohorts: [], colleges: [], students: [], teams: [], sessions: [], attendance: [], settings: null,
+const state = { me: null, cohorts: [], colleges: [], students: [], teams: [], sessions: [], attendance: [], checkins: [], settings: null,
+  teamWeeks: [], memberWeeks: [], teamJudging: [], memberJudging: [],
   cohort: localStorage.getItem('admin.cohort') || '', college: '', tab: 'overview', draft: null, draftDirty: false, draftSaved: false, started: false };
 
 // ------------------------------------------------------------ helpers
@@ -28,7 +30,7 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3500);
 }
 async function token() { return (await sb.auth.getSession()).data.session?.access_token; }
-async function staffCall(body) { return demo ? demo.staff(body) : callFn('staff', body, await token()); }
+async function staffCall(body) { return callFn('staff', body, await token()); }
 const collegeName = (id) => state.colleges.find((c) => c.id === id)?.name ?? id;
 const fmtDate = (d) => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 const statusLabel = (s) => STATUS[s] ?? s;
@@ -36,8 +38,10 @@ const isAdmin = () => state.me?.role === 'admin';
 const cohort = () => state.cohorts.find((c) => c.id === state.cohort);
 
 /** A dialog with buttons; resolves with the chosen button's value, or null. */
-function dialog(title, bodyHtml, buttons = [{ label: 'Close', value: null, ghost: true }]) {
+function dialog(title, bodyHtml, buttons = [{ label: 'Close', value: null, ghost: true }], { wide = false } = {}) {
   const d = $('#dlg');
+  if (d.open) d.close(); // one dialog at a time: a dialog opened from another replaces it
+  d.classList.toggle('dialog-wide', wide);
   $('#dlgTitle').textContent = title;
   $('#dlgBody').innerHTML = bodyHtml;
   $('#dlgFoot').innerHTML = '';
@@ -88,12 +92,12 @@ async function onSession(session) {
   state.me = me;
   state.college = me.role === 'coordinator' ? me.college_id : '';
   $('#login').hidden = true; $('#app').hidden = false; $('#who').hidden = false; $('#account').hidden = false;
-  if (demo) { $('#demoNote').hidden = false; $('#signOut').hidden = true; }
   $('#meLabel').textContent = `${email} · ${me.role === 'admin' ? 'RTIH admin' : 'Coordinator'}`;
   buildTabs();
   await loadAll();
 }
-sb.auth.onAuthStateChange((_e, session) => { setTimeout(() => onSession(session), 0); });
+if (configured) sb.auth.onAuthStateChange((_e, session) => { setTimeout(() => onSession(session), 0); });
+else { $('#notConnected').textContent = NOT_CONFIGURED; $('#notConnected').hidden = false; }
 
 // ------------------------------------------------------------ data
 async function fetchAll(table, cols, order) {
@@ -107,7 +111,7 @@ async function fetchAll(table, cols, order) {
 }
 async function loadAll() {
   try {
-    const [cohorts, cols, studs, teams, settings, sessions, attendance] = await Promise.all([
+    const [cohorts, cols, studs, teams, settings, sessions, attendance, checkins, teamWeeks, memberWeeks, teamJudging, memberJudging] = await Promise.all([
       sb.from('cohorts').select('*').order('sort').order('starts_on', { ascending: false }),
       sb.from('colleges').select('*').order('name'),
       fetchAll('students', STUDENT_COLS, 'created_at'),
@@ -115,8 +119,15 @@ async function loadAll() {
       sb.from('settings').select('*').eq('id', 1).single(),
       sb.from('sessions').select('*').order('starts_at', { nullsFirst: true }),
       fetchAll('attendance', 'session_id, student_id, source, created_at', 'created_at'),
+      sb.from('team_checkins').select('team_id, week, cohort_id, college_id, image_path, note, uploaded_by, updated_at'),
+      fetchAll('team_weeks', '*', 'scored_at'),
+      fetchAll('member_weeks', '*', 'scored_at'),
+      sb.from('team_judging').select('*'),
+      sb.from('member_judging').select('*'),
     ]);
-    for (const r of [cohorts, cols, teams, sessions]) if (r.error) throw r.error;
+    for (const r of [cohorts, cols, teams, sessions, checkins, teamJudging, memberJudging]) if (r.error) throw r.error;
+    state.teamWeeks = teamWeeks; state.memberWeeks = memberWeeks; state.teamJudging = teamJudging.data ?? []; state.memberJudging = memberJudging.data ?? [];
+    state.checkins = checkins.data ?? [];
     state.cohorts = cohorts.data ?? []; state.colleges = cols.data ?? []; state.students = studs; state.teams = teams.data ?? [];
     state.settings = settings.data; state.sessions = sessions.data ?? []; state.attendance = attendance;
   } catch (e) { toast(e.message); }
@@ -142,6 +153,7 @@ $('#cohortPick').addEventListener('change', (e) => {
 function buildTabs() {
   const tabs = [['overview', 'Overview'], ['students', 'Students']];
   if (isAdmin()) tabs.push(['teams', 'Teams and keys']);
+  tabs.push(['scores', 'Scores']);
   tabs.push(['sessions', 'Sessions'], ['news', 'Announcements']);
   if (isAdmin()) tabs.push(['cohorts', 'Cohorts'], ['colleges', 'Colleges'], ['staff', 'Staff']);
   tabs.push(['emails', 'Emails']);
@@ -152,7 +164,7 @@ function buildTabs() {
 function render() {
   $$('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.t === state.tab)));
   $$('[data-tab]').forEach((p) => { p.hidden = p.dataset.tab !== state.tab; });
-  ({ overview: renderOverview, students: renderStudents, teams: renderTeams, sessions: renderSessions, news: renderNews, cohorts: renderCohorts,
+  ({ overview: renderOverview, students: renderStudents, teams: renderTeams, scores: renderScores, sessions: renderSessions, news: renderNews, cohorts: renderCohorts,
     colleges: renderColleges, staff: renderStaff, emails: renderEmails, settings: renderSettings })[state.tab]();
 }
 const inCohort = (s) => s.cohort_id === state.cohort;
@@ -163,9 +175,11 @@ function renderOverview() {
   const cols = state.colleges.filter((c) => !state.college || c.id === state.college);
   const rows = cols.map((c) => {
     const ss = state.students.filter((s) => inCohort(s) && s.college_id === c.id);
+    const pub = state.teams.filter((t) => t.cohort_id === state.cohort && t.college_id === c.id && t.status === 'published');
     const active = ss.filter((s) => s.status !== 'withdrawn');
     return { c, registered: active.length, withdrawn: ss.length - active.length, noGithub: active.filter((s) => !s.github).length,
-      inTeam: active.filter((s) => s.team_id).length, teams: Math.floor(active.length / (cohort()?.team_size ?? 4)) };
+      inTeam: active.filter((s) => s.team_id).length, teams: Math.floor(active.length / (cohort()?.team_size ?? 4)),
+      published: pub.length, ready: pub.filter(teamReady).length };
   });
   const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
   const c = cohort();
@@ -174,11 +188,12 @@ function renderOverview() {
   const avg = held.length && ids.size
     ? Math.round(100 * state.attendance.filter((a) => ids.has(a.student_id) && held.some((h) => h.id === a.session_id)).length / (held.length * ids.size)) : null;
   $('#stats').innerHTML = [['Registered', sum('registered')], ['In a team', sum('inTeam')], ['Teams possible', sum('teams')], ['Withdrawn', sum('withdrawn')],
-    ['Live sessions held', held.length], ['Average attendance', avg === null ? '–' : `${avg}%`]]
+    ['Teams ready for week 1', sum('published') ? `${sum('ready')} / ${sum('published')}` : '–'], ['Live sessions held', held.length], ['Average attendance', avg === null ? '–' : `${avg}%`]]
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('') +
     (c ? `<p class="hint full" style="grid-column:1/-1">${esc(c.name)} · ${esc(PHASE_LABEL[phase(c)] ?? c.status)} · ${esc(fmtRange(c.starts_on, c.ends_on))}</p>` : '<p class="hint">Add a cohort under Cohorts to start.</p>');
-  $('#overviewTable').innerHTML = `<thead><tr><th>College</th><th class="num">Registered</th><th class="num">No GitHub</th><th class="num">In a team</th><th class="num">Teams of ${cohort()?.team_size ?? 4}</th><th class="num">Withdrawn</th></tr></thead><tbody>` +
-    rows.map((r) => `<tr><td>${esc(r.c.name)}${r.c.active ? '' : ' <span class="badge">inactive</span>'}</td><td class="num">${r.registered}</td><td class="num">${r.noGithub}</td><td class="num">${r.inTeam}</td><td class="num">${r.teams}</td><td class="num">${r.withdrawn}</td></tr>`).join('') + '</tbody>';
+  $('#overviewTable').innerHTML = `<thead><tr><th>College</th><th class="num">Registered</th><th class="num">No GitHub</th><th class="num">In a team</th><th class="num">Teams of ${cohort()?.team_size ?? 4}</th><th class="num">Ready for week 1</th><th class="num">Withdrawn</th></tr></thead><tbody>` +
+    rows.map((r) => `<tr><td>${esc(r.c.name)}${r.c.active ? '' : ' <span class="badge">inactive</span>'}</td><td class="num">${r.registered}</td><td class="num">${r.noGithub}</td><td class="num">${r.inTeam}</td><td class="num">${r.teams}</td>
+      <td class="num">${r.published ? `${r.ready} / ${r.published}` : '<span class="hint">no teams</span>'}</td><td class="num">${r.withdrawn}</td></tr>`).join('') + '</tbody>';
 }
 
 // ------------------------------------------------------------ students
@@ -276,7 +291,7 @@ function renderDraft() {
   if (!state.draft) { box.innerHTML = '<p class="hint">No draft teams. Generate teams from the confirmed students.</p>'; return; }
   const names = state.draft.map((t) => t.name);
   box.innerHTML = state.draft.map((t, ti) => `<div class="team"><div class="row" style="justify-content:space-between"><strong>${esc(t.name)}</strong><span class="hint">${t.members.length} members</span></div><ul>` +
-    t.members.map((m) => `<li><span><strong>${esc(m.name)}</strong> · ${esc(m.role)}</span>
+    t.members.map((m) => `<li><span><strong>${esc(m.name)}</strong> · ${esc(m.role)}${m.role === KEY_ROLE ? ' <span class="badge confirmed">leader</span>' : ''}</span>
       <select class="small" data-move="${m.id}" data-from="${ti}" aria-label="Move ${esc(m.name)}" style="min-height:30px;padding:2px 6px;width:auto;font-size:12px">
         <option value="">Move to</option>${names.map((n, i) => (i === ti ? '' : `<option value="${i}">${esc(n)}</option>`)).join('')}</select>
       <small>${esc(m.branch)}, ${esc(m.year)} · ${SKILLS.map(([k, l]) => `${l} ${m[k]}`).join(' ')}${m.github ? '' : ' · no GitHub'}</small></li>`).join('') +
@@ -325,29 +340,86 @@ $('#publishTeams').addEventListener('click', async (e) => {
     state.draft = null; await loadAll();
   });
 });
+// The published teams: leader, repository, API key and weekly check-ins, with the checks.
 function renderKeys() {
   const pub = collegeTeams().filter((t) => t.status === 'published');
-  $('#keyTable').innerHTML = `<thead><tr><th>Team</th><th>Key holder</th><th>Key</th><th>Emailed</th><th>Set or replace key</th></tr></thead><tbody>` +
+  const c = cohort();
+  const weeks = Math.max(0, ...(c?.outline ?? []).map((o) => Number(o.week) || 0)) || 3;
+  const ago = (iso) => (iso ? `checked ${fmtDate(iso)}` : '');
+  const chip = ([cls, label]) => `<span class="badge ${cls}">${esc(label)}</span>`;
+  $('#keyTable').innerHTML = `<thead><tr><th>Team</th><th>Leader</th><th>GitHub repository</th><th>OpenAI key</th><th>Weekly calls</th><th>Paste a key for the team</th></tr></thead><tbody>` +
     (pub.length ? pub.map((t) => {
-      const ms = state.students.filter((s) => s.team_id === t.id);
-      const holder = ms.find((s) => s.team_role === KEY_ROLE) ?? ms[0];
-      return `<tr><td>${esc(t.name)}<br><span class="hint">${ms.length} members</span></td><td>${esc(holder?.name ?? '')}<br><span class="hint">${esc(holder?.email ?? '')}</span></td>
-        <td>${t.key_last4 ? `…${esc(t.key_last4)}` : '<span class="hint">none</span>'}</td><td>${t.key_sent_at ? fmtDate(t.key_sent_at) : '<span class="hint">no</span>'}</td>
-        <td><div class="row"><label class="sr" for="k-${t.id}">Key for ${esc(t.name)}</label><input type="password" id="k-${t.id}" placeholder="sk-..." autocomplete="off" style="width:220px">
-        <button class="small" data-key="${t.id}">Save</button></div></td></tr>`;
-    }).join('') : '<tr><td colspan="5" class="hint">No published teams yet.</td></tr>') + '</tbody>';
+      const ms = state.students.filter((s) => s.team_id === t.id && s.status !== 'withdrawn');
+      const leader = ms.find((s) => s.id === t.leader_id) ?? ms.find((s) => s.team_role === KEY_ROLE) ?? ms[0];
+      const shots = new Map(state.checkins.filter((x) => x.team_id === t.id).map((x) => [x.week, x]));
+      return `<tr><td><strong>${esc(t.name)}</strong><br><span class="hint">${ms.length} members</span><br>${teamReady(t) ? chip(['confirmed', 'ready']) : chip(['registered', 'not ready'])}
+          ${!teamReady(t) && t.setup_reminded_at ? `<br><span class="hint">reminded ${esc(fmtDate(t.setup_reminded_at))}</span>` : ''}</td>
+        <td><select class="small" data-leader="${t.id}" aria-label="Leader of ${esc(t.name)}" style="width:auto;min-height:30px;padding:2px 6px;font-size:13px">
+          ${ms.map((m) => `<option value="${m.id}"${m.id === leader?.id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
+          <br><span class="hint">${esc(leader?.email ?? '')}</span></td>
+        <td>${chip(repoBadge(t.repo_status))}
+          ${t.repo_url ? `<br><a href="${esc(t.repo_url)}" target="_blank" rel="noopener">${esc(t.repo_url.replace('https://github.com/', ''))}</a>` : '<br><span class="hint">no link yet</span>'}
+          ${t.repo_missing?.length ? `<br><span class="hint">missing: ${t.repo_missing.map(esc).join(', ')}</span>` : ''}
+          ${t.repo_checked_at ? `<br><span class="hint">${esc(ago(t.repo_checked_at))}</span>` : ''}
+          ${t.repo_url ? `<br><button class="small ghost" data-crepo="${t.id}">Check now</button>` : ''}</td>
+        <td>${chip(keyBadge(t.key_status))}
+          ${t.key_last4 ? `<br>…${esc(t.key_last4)}${t.key_submitted_by ? ` <span class="hint">from ${esc(t.key_submitted_by === leader?.email ? 'the leader' : t.key_submitted_by)}</span>` : ''}` : '<br><span class="hint">no key yet</span>'}
+          ${t.key_checked_at ? `<br><span class="hint">${esc(ago(t.key_checked_at))}</span>` : ''}
+          ${t.key_sent_at && t.key_submitted_by && t.key_submitted_by !== leader?.email ? `<br><span class="hint">emailed ${esc(fmtDate(t.key_sent_at))}</span>` : ''}
+          ${t.key_last4 ? `<br><button class="small ghost" data-ckey="${t.id}">Check now</button>` : ''}</td>
+        <td><div class="chips">${Array.from({ length: weeks }, (_, i) => i + 1).map((w) => shots.has(w)
+          ? `<button type="button" class="badge confirmed" data-shot="${esc(shots.get(w).image_path)}" title="${esc(shots.get(w).note ?? 'Open the screenshot')}">W${w} ✓</button>`
+          : `<span class="badge">W${w}</span>`).join('')}</div></td>
+        <td><div class="row"><label class="sr" for="k-${t.id}">Key for ${esc(t.name)}</label><input type="password" id="k-${t.id}" placeholder="sk-..." autocomplete="off" style="width:180px">
+        <button class="small ghost" data-key="${t.id}">Check and save</button></div></td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="hint">No published teams yet.</td></tr>') + '</tbody>';
   $$('[data-key]').forEach((b) => b.addEventListener('click', () => run(b, async () => {
     const input = $(`#k-${b.dataset.key}`);
-    const r = await staffCall({ action: 'set_key', team_id: b.dataset.key, key: input.value.trim() });
-    input.value = ''; toast(`Key …${r.last4} saved`); await loadAll();
+    const key = input.value.trim(); input.value = '';
+    const r = await staffCall({ action: 'set_key', team_id: b.dataset.key, key });
+    toast(`Key …${r.last4} saved. ${r.message}`); await loadAll();
+  })));
+  $$('[data-crepo]').forEach((b) => b.addEventListener('click', () => run(b, async () => {
+    const r = await staffCall({ action: 'check_repo', team_id: b.dataset.crepo }); toast(r.message); await loadAll();
+  })));
+  $$('[data-ckey]').forEach((b) => b.addEventListener('click', () => run(b, async () => {
+    const r = await staffCall({ action: 'check_key', team_id: b.dataset.ckey }); toast(r.message); await loadAll();
+  })));
+  $$('[data-leader]').forEach((sel) => sel.addEventListener('change', async () => {
+    const t = state.teams.find((x) => x.id === sel.dataset.leader);
+    const m = state.students.find((x) => x.id === sel.value);
+    if (!(await confirmAction('Change leader', `Make ${esc(m.name)} the leader of ${esc(t.name)}? The leader adds the repository link and the API key on the cohort page.`, 'Change'))) { renderKeys(); return; }
+    run(sel, async () => { await staffCall({ action: 'set_leader', team_id: t.id, student_id: m.id }); toast('Leader changed'); await loadAll(); });
+  }));
+  $$('[data-shot]').forEach((b) => b.addEventListener('click', () => run(b, async () => {
+    const { data, error } = await sb.storage.from('team-checkins').createSignedUrl(b.dataset.shot, 600);
+    if (error) throw error;
+    window.open(data.signedUrl, '_blank', 'noopener');
   })));
 }
+$('#remindSetup').addEventListener('click', async (e) => {
+  const pub = collegeTeams().filter((t) => t.status === 'published');
+  const left = pub.filter((t) => !teamReady(t));
+  if (!left.length) { toast(pub.length ? 'Every team is ready for week 1.' : 'No published teams yet.'); return; }
+  if (!(await confirmAction('Remind teams', `Email every member of the ${left.length} teams at ${esc(collegeName(state.college))} that aren't ready for week 1, listing what each team still has to do? (This also happens automatically 5, 3 and 1 days before the start.)`, 'Send reminders'))) return;
+  run(e.target, async () => {
+    const r = await staffCall({ action: 'remind_setup', cohort_id: state.cohort, college_id: state.college });
+    toast(`${r.teams} teams reminded, ${r.emails_sent} emails sent${r.emails_failed ? `, ${r.emails_failed} failed` : ''}`); await loadAll();
+  });
+});
+$('#remindCheckins').addEventListener('click', async (e) => {
+  if (!(await confirmAction('Remind teams', `Email every member of the teams at ${esc(collegeName(state.college))} that haven't uploaded this week's call screenshot? (This also happens automatically two days before each week ends.)`, 'Send reminders'))) return;
+  run(e.target, async () => {
+    const r = await staffCall({ action: 'remind_checkins', cohort_id: state.cohort, college_id: state.college });
+    toast(r.teams ? `Week ${r.week}: ${r.teams} teams reminded, ${r.emails_sent} emails sent${r.emails_failed ? `, ${r.emails_failed} failed` : ''}` : `Week ${r.week}: every team has uploaded.`); await loadAll();
+  });
+});
 $('#resendTeams').addEventListener('click', (e) => run(e.target, async () => {
   const r = await staffCall({ action: 'resend_team_emails', cohort_id: state.cohort, college_id: state.college });
   toast(`${r.emails_sent} team emails sent${r.emails_failed ? `, ${r.emails_failed} failed` : ''}`);
 }));
 $('#sendKeys').addEventListener('click', async (e) => {
-  if (!(await confirmAction('Email keys', 'Each published team whose key is saved and not yet emailed gets one email, to its key holder only.', 'Send'))) return;
+  if (!(await confirmAction('Email keys', 'Each published team whose key is saved and not yet emailed gets one email, to its team leader only.', 'Send'))) return;
   run(e.target, async () => {
     const r = await staffCall({ action: 'send_keys', cohort_id: state.cohort, college_id: state.college });
     toast(`${r.sent} keys emailed${r.failed.length ? `; failed: ${r.failed.join(', ')}` : ''}${r.teams_without_key ? `; ${r.teams_without_key} teams have no key yet` : ''}`);
@@ -413,15 +485,27 @@ async function renderEmails() {
 // ------------------------------------------------------------ settings
 function renderSettings() {
   const f = $('#settingsForm'), s = state.settings ?? {};
+  const w = weights(s.scoring);
+  const field = (group, [k, label]) => `<label>${esc(label)}<input type="number" min="0" max="100" step="0.5" data-w="${group}.${k}" value="${w[group][k]}"></label>`;
+  $('#wTeam').innerHTML = TEAM_PARTS.map((p) => field('team', p)).join('');
+  $('#wMember').innerHTML = MEMBER_PARTS.map((p) => field('member', p)).join('');
+  const d = s.scoring?.deliverables ?? DEFAULT_DELIVERABLES;
+  const fill = { ...s, auto_select: w.auto_select, judge_runs: w.judge_runs, select_pct: w.select_pct, team_out_after: w.team_out_after, member_out_after: w.member_out_after,
+    deliverables: Object.entries(d).map(([k, v]) => `${k}: ${v.join(', ')}`).join('\n') };
   for (const el of f.elements) {
     if (!el.name) continue;
-    if (el.type === 'checkbox') el.checked = Boolean(s[el.name]); else el.value = s[el.name] ?? '';
+    if (el.type === 'checkbox') el.checked = Boolean(fill[el.name]); else el.value = fill[el.name] ?? '';
   }
 }
 $('#settingsForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const settings = Object.fromEntries(fd.entries());
+  const x = Object.fromEntries(fd.entries());
+  const scoring = { team: {}, member: {}, auto_select: e.target.auto_select.checked, judge_runs: x.judge_runs, select_pct: x.select_pct,
+    team_out_after: x.team_out_after, member_out_after: x.member_out_after, deliverables: x.deliverables };
+  for (const el of $$('[data-w]', e.target)) { const [g, k] = el.dataset.w.split('.'); scoring[g][k] = el.value; }
+  const settings = { contact: x.contact, site_url: x.site_url, retention_days: x.retention_days, github_checker: x.github_checker,
+    starter_repo: x.starter_repo, hold_feedback: e.target.hold_feedback.checked, scoring };
   run(e.submitter, async () => { await staffCall({ action: 'save_settings', settings }); toast('Settings saved'); await loadAll(); });
 });
 
@@ -596,7 +680,7 @@ $('#planSessions').addEventListener('click', () => {
 function importAttendance(s) {
   const present = state.students.filter((x) => state.attendance.some((a) => a.session_id === s.id && a.student_id === x.id));
   const body = `<p>Paste the participant list from Google Meet or Zoom (or one name or email per line). Emails match exactly; names match when only one student has that name.</p>
-    <textarea id="attPaste" rows="8" style="width:100%" placeholder="Kiran Kumar&#10;priya@example.com"></textarea>
+    <textarea id="attPaste" rows="8" style="width:100%" placeholder="One name or email per line"></textarea>
     <div id="attResult" class="hint" style="margin-top:10px"></div>
     <h3 style="margin-top:16px">Marked present (${present.length})</h3>
     <ul class="plain">${present.map((p) => `<li>${esc(p.name)} <button class="small ghost" data-unmark="${p.id}">Remove</button></li>`).join('') || '<li class="hint">Nobody yet.</li>'}</ul>`;
@@ -653,3 +737,245 @@ $('#newsForm').addEventListener('submit', async (e) => {
     e.target.reset(); renderNews();
   });
 });
+
+// ------------------------------------------------------------ scores (admins act; coordinators read their college)
+const DELIVERY_CLS = { on_time: 'confirmed', late: 'registered', pending: 'registered', missing: 'rejected' };
+const badgeOf = (cls, label, title = '') => `<span class="badge ${cls}"${title ? ` title="${esc(title)}"` : ''}>${esc(label)}</span>`;
+
+/** Every published team of the chosen cohort with its weeks, members and scores, and the proposed selection. */
+function scoreResults() {
+  const now = Date.now();
+  const held = state.sessions.filter((se) => se.cohort_id === state.cohort && se.kind === 'live' && se.published && se.starts_at && Date.parse(se.starts_at) < now).map((se) => se.id);
+  const scoring = state.settings?.scoring;
+  const results = cohortResults({
+    teams: state.teams.filter((t) => t.cohort_id === state.cohort), students: state.students, teamWeeks: state.teamWeeks,
+    memberWeeks: state.memberWeeks, checkins: state.checkins, attendance: state.attendance, held,
+    teamJudging: state.teamJudging, memberJudging: state.memberJudging, scoring,
+  });
+  return { results, ...selection(results, scoring) };
+}
+
+function renderScores() {
+  const { results, proposed, selectCount, ready } = scoreResults();
+  const shown = results.filter((r) => !state.college || r.t.college_id === state.college)
+    .sort((a, b) => (b.score.total ?? -1) - (a.score.total ?? -1));
+  const cohortWeeks = state.teamWeeks.filter((w) => w.cohort_id === state.cohort);
+  const held = [...new Set(cohortWeeks.filter((w) => !w.released_at).map((w) => w.week))].sort((a, b) => a - b);
+  const selected = results.filter((r) => r.judging?.selected);
+  const lastRun = cohortWeeks.reduce((a, w) => (w.scored_at > a ? w.scored_at : a), '');
+  const aiErrors = cohortWeeks.filter((w) => w.ai_error).length;
+  const judgeErrors = results.filter((r) => r.judging?.ai_error && !r.judging?.ai_judged_at).length;
+  const models = [...new Set([...cohortWeeks.map((w) => w.model), ...results.map((r) => r.judging?.ai_model)].filter(Boolean))];
+  const c = cohort(), w8 = weights(state.settings?.scoring);
+  const eligible = results.filter((r) => r.weeks.length && r.score.eligible);
+  const judged = eligible.filter((r) => r.score.judging.judged).length;
+
+  $('#scoreActions').innerHTML = isAdmin() ? [
+    ...held.map((w) => `<button class="small" data-release="${w}">Release week ${w} feedback (${cohortWeeks.filter((x) => x.week === w && !x.released_at).length} teams)</button>`),
+    results.length ? `<button class="small ghost" id="confirmSelection">${selected.length ? 'Change the selection…' : w8.auto_select ? 'Select now, by hand…' : 'Confirm the selection…'}</button>` : '',
+  ].join('') : '';
+  $('#scoreStats').innerHTML = [
+    ['Teams scored', `${results.filter((r) => r.weeks.length).length} / ${results.length}`],
+    ['Out (missed weeks)', results.filter((r) => r.weeks.length && !r.score.eligible).length],
+    ['Final judging', eligible.length ? `${judged} / ${eligible.length}` : '–'],
+    [`To select (top ${w8.select_pct}%)`, selectCount],
+    ['Selected', selected.length],
+    ['Last run', lastRun ? fmtDate(lastRun) : 'not yet'],
+    ['AI', models.length ? models.join(', ') : cohortWeeks.length ? 'not set up: rules only' : '–'],
+  ].map(([l, v]) => `<div class="stat"><b style="font-size:22px">${esc(String(v))}</b><span>${l}</span></div>`).join('') +
+    (aiErrors ? `<p class="warn" style="grid-column:1/-1">The AI review failed for ${aiErrors} team-weeks: open a team to see why. Run the job again from GitHub Actions with "force".</p>` : '') +
+    (judgeErrors ? `<p class="warn" style="grid-column:1/-1">The final judging failed for ${judgeErrors} teams; the next run tries again. Open a team to see why.</p>` : '') +
+    `<p class="hint" style="grid-column:1/-1">${selected.length
+      ? `Selected ${selected.some((r) => r.judging?.selected_by === 'ai') ? 'automatically by the scoring job' : 'by staff'}${c?.selection_at ? ` on ${esc(fmtDate(c.selection_at))}` : ''}. Each selected team is emailed once.`
+      : w8.auto_select
+        ? ready ? 'Every eligible team is judged: the next run of the scoring job selects the top teams and emails them.'
+          : 'After the last week\'s late window the scoring job judges every team, then selects the top teams and emails them by itself.'
+        : 'Automatic selection is off (Settings): confirm the selection here once the teams are judged.'}</p>`;
+
+  const weeksN = Math.max(0, ...cohortWeeks.map((w) => w.week));
+  $('#scoreTable').innerHTML = `<thead><tr><th class="num">#</th><th>Team</th><th>Weeks</th><th class="num">1 PR + 1 review</th><th class="num">AI estimate</th><th class="num">Score</th><th>Status</th><th></th></tr></thead><tbody>` +
+    (shown.length ? shown.map((r, i) => {
+      const mw = r.people.flatMap((p) => p.weeks);
+      const flags = r.weeks.reduce((a, w) => a + (w.flags?.length ?? 0), 0);
+      const status = [
+        r.weeks.length && !r.score.eligible ? badgeOf('rejected', `out: ${r.score.missed} missed`) : '',
+        proposed.has(r.id) && !selected.length ? badgeOf('registered', 'proposed') : '',
+        r.judging?.selected ? badgeOf('confirmed', 'selected') : '',
+        r.score.judging.judged ? badgeOf('', 'judged') : '',
+        r.score.judging.marks.some((m) => m.from === 'staff') ? badgeOf('registered', 'staff marks') : '',
+        r.score.override !== null ? badgeOf('registered', 'override') : '',
+        flags ? `<span class="badge rejected" title="Flags for staff">${flags} flag${flags === 1 ? '' : 's'}</span>` : '',
+      ].filter(Boolean).join(' ');
+      return `<tr><td class="num">${i + 1}</td><td><strong>${esc(r.t.name)}</strong>${state.college ? '' : `<br><span class="hint">${esc(collegeName(r.t.college_id))}</span>`}</td>
+        <td><div class="chips">${Array.from({ length: weeksN }, (_, k) => k + 1).map((w) => {
+          const x = r.weeks.find((y) => y.week === w);
+          return x ? badgeOf(DELIVERY_CLS[x.delivery], `W${w}`, `${DELIVERY[x.delivery]}${x.released_at ? '' : ' · feedback held'}`) : badgeOf('', `W${w}`, 'not scored');
+        }).join('')}</div></td>
+        <td class="num">${mw.length ? `${mw.filter((m) => m.rule_met).length} / ${mw.length}` : '–'}</td>
+        <td class="num">${r.ai.total ?? '–'}</td>
+        <td class="num"><strong>${r.score.total ?? '–'}</strong></td>
+        <td>${status}</td>
+        <td><button class="small ghost" data-steam="${r.id}">Open</button></td></tr>`;
+    }).join('') : `<tr><td colspan="8" class="hint">No published teams in this cohort${state.college ? ' and college' : ''} yet.</td></tr>`) + '</tbody>';
+
+  $$('[data-steam]').forEach((b) => b.addEventListener('click', () => openScoreTeam(b.dataset.steam)));
+  $$('[data-release]').forEach((b) => b.addEventListener('click', async () => {
+    const w = Number(b.dataset.release);
+    if (!(await confirmAction('Release feedback', `Show week ${w}'s feedback to every team that hasn't seen it yet, and email it to them? Check it first: open a team to read and correct its feedback.`, 'Release and email'))) return;
+    run(b, async () => {
+      const r = await staffCall({ action: 'release_feedback', cohort_id: state.cohort, week: w });
+      toast(`Released to ${r.released} teams, ${r.emails_sent} emails sent${r.emails_failed ? `, ${r.emails_failed} failed` : ''}`); await loadAll();
+    });
+  }));
+  $('#confirmSelection')?.addEventListener('click', () => confirmSelection(results, proposed, selectCount));
+}
+
+async function confirmSelection(results, proposed, selectCount) {
+  const already = results.filter((r) => r.judging?.selected);
+  const pick = already.length ? new Set(already.map((r) => r.id)) : proposed;
+  const list = [...results].sort((a, b) => Number(b.score.eligible) - Number(a.score.eligible) || (b.score.total ?? -1) - (a.score.total ?? -1));
+  const body = `<p>Tick the teams that present at RTIH (the top ${selectCount}). Teams start ticked by final score among eligible teams, those with their final judging first. Their members get the Distinction unless they missed the weekly rule too often. Saving by hand replaces the automatic selection: the scoring job won't select for this cohort again.</p>
+    <p class="warn">Saving emails every member of each newly selected team: they present at RTIH, and whether they personally get the Distinction. A team is only emailed once, so be sure before you save.</p>
+    <div class="tablebox"><table><thead><tr><th></th><th>Team</th><th class="num">Score</th><th>Final judging</th><th>Eligible</th></tr></thead><tbody>
+    ${list.map((r) => `<tr><td><input type="checkbox" data-sel="${r.id}"${pick.has(r.id) ? ' checked' : ''}${r.score.eligible ? '' : ' disabled'}></td>
+      <td>${esc(r.t.name)}<br><span class="hint">${esc(collegeName(r.t.college_id))}</span></td>
+      <td class="num">${r.score.total ?? '–'}</td><td>${r.score.judging.judged ? 'done' : 'not yet'}</td>
+      <td>${r.score.eligible ? 'yes' : `no, ${r.score.missed} missed`}</td></tr>`).join('')}</tbody></table></div>
+    <p class="hint" id="selCount"></p>`;
+  const save = (done) => {
+    const ids = $$('[data-sel]:checked').map((x) => x.dataset.sel);
+    run(null, async () => {
+      const r = await staffCall({ action: 'select_teams', cohort_id: state.cohort, team_ids: ids });
+      done(true); toast(`${r.selected} teams selected; ${r.teams} newly selected teams emailed (${r.emails_sent} emails${r.emails_failed ? `, ${r.emails_failed} failed` : ''})`); await loadAll();
+    });
+  };
+  const p = dialog('Confirm the selection', body, [{ label: 'Cancel', value: null, ghost: true }, { label: 'Save the selection', onClick: save }], { wide: true });
+  const count = () => { $('#selCount').textContent = `${$$('[data-sel]:checked').length} ticked; the top ${weights(state.settings?.scoring).select_pct}% is ${selectCount} teams.`; };
+  $$('[data-sel]').forEach((x) => x.addEventListener('change', count)); count();
+  await p;
+}
+
+/** One team: its score, the final judging (with any staff marks), each member, and each week's evidence, feedback and flags. */
+async function openScoreTeam(id) {
+  const { results } = scoreResults();
+  const r = results.find((x) => x.id === id);
+  if (!r) return;
+  const admin = isAdmin(), c = cohort();
+  const parts = (x) => `<ul class="parts">${x.parts.map((p) => `<li><span>${esc(p.label)}</span><b>${p.points} / ${p.max}</b></li>`).join('')}</ul>`;
+  const ul = (xs) => (xs?.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  const name = new Map(r.people.map((p) => [p.m.id, p.m.name]));
+  const repo = r.t.repo_url;
+
+  const j = r.judging ?? {};
+  const runs = Array.isArray(j.ai_runs) ? j.ai_runs : [];
+  const judge = `<h4>Final judging</h4>
+    <p class="hint">${j.ai_judged_at
+      ? `Judged by the AI${j.ai_model ? ` (${esc(j.ai_model)})` : ''} on ${esc(fmtDate(j.ai_judged_at))}${runs.length > 1 ? `: ${runs.length} runs, each criterion keeps the middle mark` : ''}.`
+      : 'Not judged yet: the AI judges every team once the last week\'s late window has closed. Until then the marks are its running estimate from the latest week.'}
+      A staff mark replaces the AI's for that criterion; an override replaces the whole score. Both need care: they are kept in the audit log.</p>
+    ${j.ai_error ? `<p class="warn">Final judging: ${esc(j.ai_error)}</p>` : ''}
+    ${j.ai_summary ? `<p>${esc(j.ai_summary)}</p>` : ''}
+    ${(j.ai_flags ?? []).length ? `<ul class="flag">${j.ai_flags.map((f) => `<li>${f.github ? `${esc(f.github)}: ` : ''}${esc(f.text)}${f.evidence?.length && repo ? ` ${f.evidence.map((n) => `<a href="${esc(repo)}/pull/${n}" target="_blank" rel="noopener">#${n}</a>`).join(' ')}` : ''}</li>`).join('')}</ul>` : ''}
+    <div class="tablebox judge"><table><thead><tr><th>Criterion</th><th class="num">AI${j.ai_judged_at ? '' : ' estimate'}</th>${runs.length > 1 ? '<th class="num">Runs</th>' : ''}<th>Staff mark</th></tr></thead><tbody>
+    ${r.score.judging.marks.map((m) => `<tr><td>${esc(m.label)} <span class="hint">/ ${m.max}</span>${m.why ? `<br><span class="hint">${esc(m.why)}</span>` : ''}</td>
+      <td class="num">${m.ai ?? '–'}</td>${runs.length > 1 ? `<td class="num hint" style="white-space:nowrap">${runs.map((x) => x?.[m.key] ?? '–').join(' · ')}</td>` : ''}
+      <td><input type="number" min="0" max="${m.max}" step="0.5" data-panel="${m.key}" value="${j.panel?.[m.key] ?? ''}"${admin ? '' : ' disabled'} aria-label="Staff mark for ${esc(m.label)}"></td></tr>`).join('')}
+    </tbody></table></div>
+    <label class="f">Note on the staff marks <textarea id="panelNote" rows="2"${admin ? '' : ' disabled'}>${esc(j.panel_note ?? '')}</textarea></label>
+    <div class="row"><label class="f" style="flex:0 0 140px">Override score <input type="number" id="ovScore" min="0" max="100" step="0.1" value="${r.judging?.override_score ?? ''}"${admin ? '' : ' disabled'}></label>
+      <label class="f" style="flex:1 1 260px">Reason <input type="text" id="ovReason" maxlength="1000" value="${esc(r.judging?.override_reason ?? '')}"${admin ? '' : ' disabled'}></label></div>
+    ${admin ? '<button class="small" id="saveJudging" style="margin-top:10px">Save marks</button>' : ''}`;
+
+  const members = `<h4>Members</h4><div class="tablebox"><table><thead><tr><th>Member</th>${r.weeks.map((w) => `<th>W${w.week}</th>`).join('')}<th class="num">Work · role · reviews (AI, /4)</th><th class="num">Score</th><th>Distinction</th><th></th></tr></thead><tbody>
+    ${r.people.map((p) => {
+      const avg = (k) => { const xs = p.weeks.map((w) => w[k]).filter((v) => typeof v === 'number'); return xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1) : '–'; };
+      return `<tr><td><strong>${esc(p.m.name)}</strong><br><span class="hint">${esc(p.m.team_role ?? 'member')} · ${p.m.github ? `<a href="https://github.com/${encodeURIComponent(p.m.github)}" target="_blank" rel="noopener">${esc(p.m.github)}</a>` : 'no GitHub'}</span></td>
+        ${r.weeks.map((w) => {
+          const x = p.weeks.find((y) => y.week === w.week);
+          return `<td>${x ? badgeOf(x.rule_met ? 'confirmed' : 'rejected', `${x.merged_prs} PR · ${x.reviews} rev`, x.summary ?? '') : '–'}</td>`;
+        }).join('')}
+        <td class="num">${avg('substance')} · ${avg('role_fit')} · ${avg('review_quality')}</td>
+        <td class="num"><strong>${p.score.total ?? '–'}</strong>${p.score.override !== null ? '<br><span class="hint">override</span>' : ''}</td>
+        <td>${p.mj?.distinction ? badgeOf('registered', p.mj.distinction === 'include' ? 'included by staff' : 'excluded by staff', p.mj.reason) : p.score.ruledOut ? badgeOf('rejected', `out: ${p.score.misses} weeks`) : r.judging?.selected ? badgeOf('confirmed', 'yes') : '<span class="hint">if selected</span>'}</td>
+        <td>${admin ? `<button class="small ghost" data-adjust="${p.m.id}">Adjust</button>` : ''}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+
+  const weeks = [...r.weeks].sort((a, b) => b.week - a.week).map((w) => {
+    const fb = w.feedback ?? {};
+    const ms = state.memberWeeks.filter((m) => m.team_id === r.id && m.week === w.week && m.summary);
+    return `<article class="feedback"><div class="row between"><strong>Week ${w.week}</strong>
+        <span>${badgeOf(DELIVERY_CLS[w.delivery], DELIVERY[w.delivery])} ${w.released_at ? badgeOf('', 'shown to team') : badgeOf('registered', 'held')}</span></div>
+      <p class="hint">Scored ${esc(fmtDate(w.scored_at))}${w.final_at ? ` · late window closed ${esc(fmtDate(w.final_at))}` : ''} · ${w.model ? `AI: ${esc(w.model)}` : 'no AI'}${w.main_sha && repo ? ` · <a href="${esc(repo)}/tree/${esc(w.main_sha)}" target="_blank" rel="noopener">main at the deadline</a>` : ''}</p>
+      ${w.ai_error ? `<p class="warn">AI review failed: ${esc(w.ai_error)}</p>` : ''}
+      ${w.delivery_note ? `<p class="hint">Delivery set by staff: ${esc(w.delivery_note)}</p>` : ''}
+      <div class="chips">${(w.deliverables ?? []).map((d) => badgeOf(DELIVERY_CLS[d.status], `${d.name}${d.path && d.path !== d.name ? ` (${d.path})` : ''}`, DELIVERY[d.status])).join('')}</div>
+      ${(w.flags ?? []).length ? `<p class="hint" style="margin-top:8px">Flags</p><ul class="flag">${w.flags.map((f) => `<li>${f.github ? `${esc(f.github)}: ` : ''}${esc(f.text)}${f.evidence?.length && repo ? ` ${f.evidence.map((n) => `<a href="${esc(repo)}/pull/${n}" target="_blank" rel="noopener">#${n}</a>`).join(' ')}` : ''}</li>`).join('')}</ul>` : ''}
+      <p class="hint" style="margin-top:8px">Merged pull requests (${(w.prs ?? []).length})</p>
+      <ul>${(w.prs ?? []).map((p) => `<li><a href="${esc(p.url)}" target="_blank" rel="noopener">#${p.number}</a> ${esc(p.title)} <span class="hint">· ${esc(p.author)}</span></li>`).join('') || '<li class="hint">none</li>'}</ul>
+      ${ms.length ? `<p class="hint">The AI on each member</p><ul>${ms.map((m) => `<li><strong>${esc(name.get(m.student_id) ?? '')}</strong>: ${esc(m.summary)} <span class="hint">(work ${m.substance ?? '–'}, role ${m.role_fit ?? '–'}, reviews ${m.review_quality ?? '–'})</span></li>`).join('')}</ul>` : ''}
+      <p class="hint">Feedback to the team</p>
+      ${fb.summary ? `<p>${esc(fb.summary)}</p>` : ''}${ul(fb.good)}${ul(fb.missing)}${ul(fb.next)}
+      ${admin ? `<div class="row"><button class="small ghost" data-editfb="${w.week}">Edit feedback</button><button class="small ghost" data-delivery="${w.week}">Change delivery</button></div>` : ''}
+    </article>`;
+  }).join('') || '<p class="hint">Not scored yet: the job runs the morning after each Saturday deadline.</p>';
+
+  const body = `<div class="scores"><div class="score"><div class="row between"><strong>Team score</strong><b class="big">${r.score.total ?? '–'}<small> / 100</small></b></div>${parts(r.score)}
+      <p class="hint">${r.score.override !== null ? `Override (computed ${r.score.computed}): ${esc(r.judging.override_reason)}` : `AI-only estimate: ${r.ai.total ?? '–'}`}</p></div>
+    <div class="score"><strong>${esc(collegeName(r.t.college_id))}</strong>
+      <p>${repo ? `<a href="${esc(repo)}" target="_blank" rel="noopener">${esc(repo.replace('https://github.com/', ''))}</a>` : 'No repository linked'}</p>
+      <p>${r.score.eligible ? 'Eligible for the selection.' : `Out of the selection: ${r.score.missed} missed weeks.`}${r.judging?.selected ? ' <strong>Selected.</strong>' : ''}</p></div></div>
+    ${judge}${members}<h4>Weeks</h4>${weeks}`;
+  const p = dialog(r.t.name, body, undefined, { wide: true });
+
+  $('#saveJudging')?.addEventListener('click', (e) => run(e.target, async () => {
+    const panel = Object.fromEntries($$('[data-panel]').map((x) => [x.dataset.panel, x.value]));
+    await staffCall({ action: 'save_judging', team_id: id, panel, panel_note: $('#panelNote').value, override_score: $('#ovScore').value, override_reason: $('#ovReason').value });
+    toast('Marks saved'); await loadAll(); openScoreTeam(id);
+  }));
+  $$('[data-adjust]').forEach((b) => b.addEventListener('click', () => adjustMember(id, b.dataset.adjust)));
+  $$('[data-editfb]').forEach((b) => b.addEventListener('click', () => editFeedback(id, Number(b.dataset.editfb))));
+  $$('[data-delivery]').forEach((b) => b.addEventListener('click', () => changeDelivery(id, Number(b.dataset.delivery))));
+  await p;
+}
+
+async function adjustMember(teamId, studentId) {
+  const st = state.students.find((x) => x.id === studentId);
+  const mj = state.memberJudging.find((x) => x.student_id === studentId);
+  const body = `<p>${esc(st.name)}: override their score or decide their Distinction yourself. Leave both empty to go back to the rules. The reason is kept in the audit log.</p>
+    <label class="f">Score override <input type="number" id="mjScore" min="0" max="100" step="0.1" value="${mj?.override_score ?? ''}"></label>
+    <label class="f">Distinction <select id="mjDist"><option value="">By the rule (team selected, weekly rule not missed too often)</option>
+      <option value="include"${mj?.distinction === 'include' ? ' selected' : ''}>Include, if the team is selected</option>
+      <option value="exclude"${mj?.distinction === 'exclude' ? ' selected' : ''}>Exclude</option></select></label>
+    <label class="f">Reason <input type="text" id="mjReason" maxlength="1000" value="${esc(mj?.reason ?? '')}"></label>`;
+  const save = (done) => run(null, async () => {
+    await staffCall({ action: 'save_member_judging', student_id: studentId, override_score: $('#mjScore').value, distinction: $('#mjDist').value, reason: $('#mjReason').value });
+    done(true); toast('Saved'); await loadAll(); openScoreTeam(teamId);
+  });
+  if ((await dialog(`Adjust: ${st.name}`, body, [{ label: 'Cancel', value: null, ghost: true }, { label: 'Save', onClick: save }])) === null) openScoreTeam(teamId);
+}
+
+async function editFeedback(teamId, week) {
+  const w = state.teamWeeks.find((x) => x.team_id === teamId && x.week === week);
+  const fb = w?.feedback ?? {};
+  const area = (idName, label, v) => `<label class="f">${label} <small>one per line</small><textarea id="${idName}" rows="3">${esc((v ?? []).join('\n'))}</textarea></label>`;
+  const body = `<p class="hint">What the team sees for week ${week}${w?.released_at ? ' (already shown to them; it has been emailed if released)' : ''}.</p>
+    <label class="f">Summary <textarea id="fbSummary" rows="3" maxlength="600">${esc(fb.summary ?? '')}</textarea></label>
+    ${area('fbGood', 'What went well', fb.good)}${area('fbMissing', 'What is missing', fb.missing)}${area('fbNext', 'Next steps', fb.next)}`;
+  const save = (done) => run(null, async () => {
+    await staffCall({ action: 'edit_feedback', team_id: teamId, week, feedback: { summary: $('#fbSummary').value, good: $('#fbGood').value, missing: $('#fbMissing').value, next: $('#fbNext').value } });
+    done(true); toast('Feedback saved'); await loadAll(); openScoreTeam(teamId);
+  });
+  if ((await dialog(`Week ${week} feedback`, body, [{ label: 'Cancel', value: null, ghost: true }, { label: 'Save', onClick: save }])) === null) openScoreTeam(teamId);
+}
+
+async function changeDelivery(teamId, week) {
+  const w = state.teamWeeks.find((x) => x.team_id === teamId && x.week === week);
+  const body = `<p>Use this when the job got it wrong, for example a deliverable under a different file name. The job keeps your choice when it runs again.</p>
+    <label class="f">Week ${week} <select id="dlv">${Object.entries(DELIVERY).map(([k, l]) => `<option value="${k}"${w?.delivery === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    <label class="f">Reason <small>shown to the team</small><input type="text" id="dlvNote" maxlength="500" value="${esc(w?.delivery_note ?? '')}"></label>`;
+  const save = (done) => run(null, async () => {
+    await staffCall({ action: 'set_delivery', team_id: teamId, week, delivery: $('#dlv').value, note: $('#dlvNote').value });
+    done(true); toast('Delivery changed'); await loadAll(); openScoreTeam(teamId);
+  });
+  if ((await dialog(`Week ${week} delivery`, body, [{ label: 'Cancel', value: null, ghost: true }, { label: 'Save', onClick: save }])) === null) openScoreTeam(teamId);
+}

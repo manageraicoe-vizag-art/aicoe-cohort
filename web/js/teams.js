@@ -91,7 +91,7 @@ export function teamWarnings(team, pairs) {
   if (!team.some((s) => s.coding >= 3)) w.push('no confident coder');
   if (!team.some(hasGit)) w.push('nobody has GitHub yet');
   const holder = team.find((s) => s.role === KEY_ROLE);
-  if (holder && !hasGit(holder)) w.push('key holder has no GitHub');
+  if (holder && !hasGit(holder)) w.push('leader has no GitHub');
   for (let i = 0; i < team.length; i++) for (let j = i + 1; j < team.length; j++) {
     if (pairs.has([team[i].id, team[j].id].sort().join('|'))) w.push(`${team[i].name} and ${team[j].name} know each other`);
   }

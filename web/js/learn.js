@@ -2,17 +2,18 @@
 // database's access rules then let them read their own registration, their own team's name, and the
 // published sessions, recordings and announcements of the cohorts they are registered for.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { callFn, configured, esc } from './api.js';
+import { callFn, configured, esc, fileToBase64, NOT_CONFIGURED } from './api.js';
 import { fmtRange, phase, PHASE_LABEL, currentWeek } from './cohorts.js';
 import { attendanceSummary, canJoin, embedUrl, istLabel, split, until } from './schedule.js';
 import { downloadIcs } from './ics.js';
 import { drawAccount } from './account.js';
-import { DEMO_ANNOUNCEMENTS, DEMO_COHORTS, DEMO_SESSIONS } from './demo.js';
+import { keyBadge, repoBadge, shrinkImage, teamReady } from './setup.js';
+import { DELIVERY, distinction, memberScore, teamScore, weights } from './scoring.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const params = new URLSearchParams(location.search);
-const state = { email: '', regs: [], cohorts: [], cohort: params.get('c') || '', sessions: [], news: [], attendance: [], team: null };
+const state = { email: '', regs: [], cohorts: [], cohort: params.get('c') || '', sessions: [], news: [], attendance: [], team: null, setup: null, setupError: '', feedback: null };
 
 let sb = null;
 if (configured) {
@@ -59,19 +60,16 @@ async function loadCohort() {
   state.news = news.data ?? [];
   state.attendance = att.data ?? [];
   state.team = team.data?.status === 'published' ? team.data : null;
+  await loadSetup();
 }
 
-function useDemo() {
-  $('#demoNote').hidden = false;
-  const c = DEMO_COHORTS[0];
-  state.email = 'student@example.com';
-  state.cohorts = [c];
-  state.cohort = c.id;
-  state.regs = [{ id: 'demo-student', reference: 'AB-00042', name: 'Demo Student', cohort_id: c.id, status: 'confirmed', team_role: 'Retrieval', github: 'demo-student' }];
-  state.sessions = DEMO_SESSIONS[c.id] ?? [];
-  state.news = DEMO_ANNOUNCEMENTS[c.id] ?? [];
-  state.attendance = [];
-  state.team = { name: 'Team Godavari' };
+/** The team's members, setup checks and weekly check-ins (from the server: they include signed image links). */
+async function loadSetup() {
+  state.setup = null; state.setupError = '';
+  if (!state.team) return;
+  const [setup, feedback] = await Promise.allSettled([participantCall({ action: 'team' }), participantCall({ action: 'feedback' })]);
+  if (setup.status === 'fulfilled') state.setup = setup.value; else state.setupError = setup.reason.message;
+  state.feedback = feedback.status === 'fulfilled' ? feedback.value : null;
 }
 
 // ------------------------------------------------------------ render
@@ -151,6 +149,8 @@ function render() {
     b.textContent = box.hidden ? 'Watch' : 'Hide';
   }));
 
+  renderTeam();
+
   $('#githubInput').value = reg.github ?? '';
   $('#withdrawBox').hidden = Boolean(state.team) || p === 'completed' || p === 'archived';
   $('#mineMsg').textContent = '';
@@ -159,6 +159,166 @@ function render() {
   $('#news').innerHTML = news.length ? news.map((n) => `<article class="news${n.pinned ? ' pinned' : ''}">
     <div class="when mono">${new Date(n.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}${n.pinned ? ' · pinned' : ''}</div>
     <strong>${esc(n.title)}</strong><p>${esc(n.body).replace(/\n/g, '<br>')}</p></article>`).join('') : '<p class="hint">No announcements yet.</p>';
+}
+
+// ------------------------------------------------------------ your team: setup before week 1, weekly check-ins
+const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const badge = ([cls, label]) => `<span class="badge ${cls}">${esc(label)}</span>`;
+
+function renderTeam() {
+  const box = $('#teamBox');
+  box.hidden = !state.team;
+  if (!state.team) return;
+  $('#teamTitle').textContent = `Your team: ${state.team.name}`;
+  $('#teamErr').hidden = !state.setupError;
+  $('#teamErr').textContent = state.setupError;
+  const d = state.setup;
+  if (!d) { for (const id of ['#teamMembers', '#stepRepo', '#stepKey', '#checkins']) $(id).innerHTML = ''; $('#readyBadge').innerHTML = ''; return; }
+  const t = d.team, c = state.cohorts.find((x) => x.id === state.cohort);
+  const leader = d.members.find((m) => m.id === t.leader_id);
+  const others = d.members.filter((m) => m.id !== t.leader_id);
+
+  $('#readyBadge').innerHTML = teamReady(t) ? badge(['confirmed', 'ready for week 1']) : badge(['registered', 'setup not finished']);
+  $('#teamMembers').innerHTML = d.members.map((m) => `<li><strong>${esc(m.name)}</strong>${m.id === t.leader_id ? ' <span class="badge confirmed">leader</span>' : ''}${m.id === d.me ? ' <span class="hint">(you)</span>' : ''}
+    <small>${esc(m.team_role ?? 'member')} · ${m.github ? `<a href="https://github.com/${encodeURIComponent(m.github)}" target="_blank" rel="noopener">github.com/${esc(m.github)}</a>` : 'no GitHub username'}</small></li>`).join('');
+  $('#setupIntro').textContent = `${d.is_leader ? 'You are the team leader, so you do' : `${leader?.name ?? 'Your team leader'} is the team leader and does`} these two steps${c?.starts_on ? `, before week 1 starts on ${new Date(`${c.starts_on}T00:00:00`).toLocaleDateString('en-IN', { dateStyle: 'medium' })}` : ''}. We check each one and show the result here.`;
+
+  // 1. the repository
+  const invite = [...others.map((m) => m.github ? `<code>${esc(m.github)}</code>` : `${esc(m.name)} (no GitHub username yet)`),
+    ...(d.checker ? [`<code>${esc(d.checker)}</code> (the RTIH checker account, so we can see the collaborators)`] : [])];
+  $('#stepRepo').innerHTML = `<div class="row between"><strong>GitHub repository</strong>${badge(repoBadge(t.repo_status))}</div>
+    <p class="hint">Create the team's repository on GitHub, then <em>Settings &gt; Collaborators &gt; Add people</em> and invite: ${invite.join(', ') || 'your teammates'}.
+    ${d.is_leader ? '' : 'Accept the invitation when it arrives: <a href="https://github.com/notifications" target="_blank" rel="noopener">github.com/notifications</a>.'}</p>
+    ${t.repo_url ? `<p><a href="${esc(t.repo_url)}" target="_blank" rel="noopener">${esc(t.repo_url.replace('https://', ''))}</a>
+      ${t.repo_checked_at ? `<span class="hint">· checked ${esc(when(t.repo_checked_at))}</span>` : ''}</p>` : ''}
+    ${t.repo_missing?.length ? `<p class="warn">Not on the repository yet: ${t.repo_missing.map(esc).join(', ')}</p>` : ''}
+    ${d.is_leader ? `<form id="repoForm" class="row" style="align-items:flex-end">
+      <label class="f" style="flex:1 1 280px">Repository link <input type="text" name="repo" value="${esc(t.repo_url ?? '')}" placeholder="https://github.com/your-name/your-repo" autocapitalize="none" spellcheck="false" required></label>
+      <button type="submit">${t.repo_url ? 'Save and check' : 'Check'}</button></form>` : ''}
+    ${t.repo_url ? '<button type="button" class="ghost small" id="repoCheck" style="margin-top:8px">Check again</button>' : d.is_leader ? '' : `<p class="hint">Waiting for ${esc(leader?.name ?? 'your leader')} to add the link.</p>`}
+    <p class="hint" id="repoMsg" aria-live="polite"></p>`;
+
+  // 2. the OpenAI key
+  $('#stepKey').innerHTML = `<div class="row between"><strong>OpenAI API key</strong>${badge(keyBadge(t.key_status))}</div>
+    <p class="hint">Your team buys its own API credit on <a href="https://platform.openai.com/settings/organization/billing" target="_blank" rel="noopener">platform.openai.com</a> and creates one key.
+    We check it with one tiny call (a small fraction of a paisa) that shows it works and has credit, and keep it encrypted. Only its last 4 characters are ever shown again.</p>
+    ${t.key_last4 ? `<p>Key <code>…${esc(t.key_last4)}</code>${t.key_checked_at ? ` <span class="hint">· checked ${esc(when(t.key_checked_at))}</span>` : ''}</p>` : ''}
+    ${d.is_leader ? `<form id="keyForm" class="row" style="align-items:flex-end">
+      <label class="f" style="flex:1 1 280px">${t.key_last4 ? 'Replace the key' : 'The key'} <input type="password" name="key" placeholder="sk-..." autocomplete="off" required></label>
+      <button type="submit">Check and save</button></form>` : ''}
+    ${t.key_last4 ? '<button type="button" class="ghost small" id="keyCheck" style="margin-top:8px">Check again</button>' : d.is_leader ? '' : `<p class="hint">Waiting for ${esc(leader?.name ?? 'your leader')} to add the key.</p>`}
+    <p class="hint" id="keyMsg" aria-live="polite"></p>`;
+
+  // 3. weekly check-ins
+  const byWeek = new Map(d.checkins.map((x) => [x.week, x]));
+  $('#checkins').innerHTML = d.weeks.total ? Array.from({ length: d.weeks.total }, (_, i) => i + 1).map((w) => {
+    const x = byWeek.get(w), open = d.weeks.open.includes(w);
+    const plan = (c?.outline ?? []).find((o) => o.week === w);
+    return `<div class="checkin${open || x ? '' : ' closed'}">
+      <div class="row between"><strong>Week ${w}${plan ? `: ${esc(plan.label)}` : ''}</strong>${x ? badge(['confirmed', 'uploaded']) : open ? badge(['registered', 'due']) : ''}</div>
+      ${x?.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener"><img src="${esc(x.url)}" alt="Week ${w} team call" loading="lazy"></a>` : ''}
+      ${x ? `<span class="hint">${esc(x.by ?? 'Uploaded')} · ${esc(when(x.updated_at))}${x.note ? `<br>${esc(x.note)}` : ''}</span>` : ''}
+      ${open ? `<form data-week="${w}" class="checkinForm">
+        <label class="f">Screenshot <input type="file" name="image" accept="image/png,image/jpeg,image/webp" required></label>
+        <label class="f">Note <small>optional: what you decided</small><input type="text" name="note" maxlength="500"></label>
+        <button type="submit" class="small${x ? ' ghost' : ''}">${x ? 'Replace' : 'Upload'}</button>
+        <span class="hint" aria-live="polite"></span></form>`
+        : x ? '' : `<span class="hint">Opens in week ${w}.</span>`}
+    </div>`;
+  }).join('') : '<p class="hint">Check-ins open when the cohort has dates.</p>';
+
+  renderFeedback();
+  wireTeam();
+}
+
+const DELIVERY_BADGE = { on_time: 'confirmed', late: 'registered', pending: 'registered', missing: 'rejected' };
+const parts = (r) => `<ul class="parts">${r.parts.map((p) => `<li><span>${esc(p.label)}</span><b>${p.points} / ${p.max}</b></li>`).join('')}</ul>`;
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+const lis = (xs) => (xs ?? []).map((x) => `<li>${esc(x)}</li>`).join('');
+
+/** The released weekly feedback, the team's score and your own (never anyone else's, never a rank). */
+function renderFeedback() {
+  const f = state.feedback, c = state.cohorts.find((x) => x.id === state.cohort);
+  if (!f || !f.weeks.length) {
+    $('#scoreBox').innerHTML = '';
+    const first = c?.starts_on ? new Date(Date.parse(`${c.starts_on}T00:00:00+05:30`) + 6 * 86400000).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : null;
+    $('#feedback').innerHTML = `<p class="hint">Your first feedback comes after the week 1 deadline${first ? `, Saturday ${esc(first)}, 11:59 pm IST` : ''}.</p>`;
+    return;
+  }
+  const mine = f.member_weeks.filter((m) => m.student_id === f.me);
+  const team = teamScore({ weeks: f.weeks, memberWeeks: f.member_weeks, checkinWeeks: f.checkin_weeks, attendance: f.attendance.team, judging: f.judging, scoring: f.scoring });
+  const me = memberScore({ weeks: mine, attendance: f.attendance.mine, judging: f.my_judging, scoring: f.scoring });
+  const notes = [];
+  const wt = weights(f.scoring), more = (n, what) => `${n === 1 ? 'one more' : `${n} more`} ${what}${n === 1 ? '' : 's'}`;
+  if (f.results_out && f.judging?.selected) {
+    notes.push(`<p class="okbox">${esc(state.team.name)} is selected to present at RTIH. ${distinction(true, me, f.my_judging)
+      ? 'You get the Distinction certificate.' : 'You missed the weekly rule too often for the Distinction certificate.'}</p>`);
+  }
+  if (!team.eligible) notes.push(`<p class="warn">Your team missed ${team.missed} weeks, so it can't be selected for the top 25%. Keep going: completing still earns the certificate.</p>`);
+  else if (team.missed) notes.push(`<p class="warn">Your team missed week ${f.weeks.filter((w) => w.delivery === 'missing').map((w) => w.week).join(', ')}. ${cap(more(wt.team_out_after - team.missed, 'missed week'))} would take it out of the top-25% selection.</p>`);
+  if (me.ruledOut && !f.my_judging?.distinction) notes.push(`<p class="warn">You didn't merge a pull request and review one in ${me.misses} weeks, so you can't get the Distinction certificate even if your team is selected.</p>`);
+  else if (me.misses) notes.push(`<p class="hint">You missed the weekly rule (1 merged pull request + 1 review) in ${me.misses} week${me.misses === 1 ? '' : 's'}. Missing it in ${more(wt.member_out_after - me.misses, 'week')} would rule you out of the Distinction certificate.</p>`);
+
+  $('#scoreBox').innerHTML = `<div class="score"><div class="row between"><strong>${esc(state.team.name)}</strong><b class="big">${team.total ?? '–'}<small> / 100</small></b></div>
+      ${parts(team)}<p class="hint">${team.judging.judged ? 'Project marks from the final judging.' : 'Project marks are the AI reviewer\'s running estimate; the final judging after week 3 decides.'}</p></div>
+    <div class="score"><div class="row between"><strong>You</strong><b class="big">${me.total ?? '–'}<small> / 100</small></b></div>${parts(me)}</div>
+    ${notes.join('')}`;
+
+  const name = new Map(f.members.map((m) => [m.id, m.name]));
+  $('#feedback').innerHTML = [...f.weeks].sort((a, b) => b.week - a.week).map((w) => {
+    const plan = (c?.outline ?? []).find((o) => o.week === w.week);
+    const rules = f.member_weeks.filter((m) => m.week === w.week);
+    const my = mine.find((m) => m.week === w.week);
+    const fb = w.feedback ?? {};
+    return `<article class="feedback">
+      <div class="row between"><strong>Week ${w.week}${plan ? `: ${esc(plan.label)}` : ''}</strong>${badge([DELIVERY_BADGE[w.delivery] ?? '', DELIVERY[w.delivery] ?? w.delivery])}</div>
+      ${w.delivery_note ? `<p class="hint">Changed by RTIH: ${esc(w.delivery_note)}</p>` : ''}
+      ${(w.deliverables ?? []).length ? `<div class="chips">${w.deliverables.map((d) => badge([DELIVERY_BADGE[d.status] ?? '', `${d.name}${d.status === 'on_time' ? '' : `: ${d.status.replace('_', ' ')}`}`])).join('')}</div>` : ''}
+      <p class="hint" style="margin-top:8px">1 merged PR + 1 review:</p>
+      <div class="chips">${rules.map((m) => badge([m.rule_met ? 'confirmed' : 'rejected', `${name.get(m.student_id) ?? 'member'} · ${m.merged_prs} PR · ${m.reviews} review${m.reviews === 1 ? '' : 's'}`])).join('')}</div>
+      ${fb.summary ? `<p>${esc(fb.summary)}</p>` : ''}
+      ${fb.good?.length ? `<p class="hint">What went well</p><ul>${lis(fb.good)}</ul>` : ''}
+      ${fb.missing?.length ? `<p class="hint">What is missing</p><ul>${lis(fb.missing)}</ul>` : ''}
+      ${fb.next?.length ? `<p class="hint">Next steps</p><ul>${lis(fb.next)}</ul>` : ''}
+      ${my && (my.summary || typeof my.substance === 'number') ? `<p class="hint">Your week (only you see this)${typeof my.substance === 'number' ? ` · work ${my.substance}/4 · role ${my.role_fit ?? '–'}/4 · reviews ${my.review_quality ?? '–'}/4` : ''}</p>${my.summary ? `<p>${esc(my.summary)}</p>` : ''}` : ''}
+    </article>`;
+  }).join('');
+}
+
+/** Run a team action from a button or form, show its message, then reload the team box. */
+async function teamAction(btn, msgEl, body, okText) {
+  btn.disabled = true; msgEl.textContent = 'Checking…';
+  try {
+    const r = await participantCall(body);
+    await loadSetup(); renderTeam();
+    const el = $(`#${msgEl.id}`) ?? msgEl;
+    el.textContent = r.message ?? okText ?? 'Saved.';
+  } catch (e) { msgEl.textContent = e.message; btn.disabled = false; }
+}
+
+function wireTeam() {
+  $('#repoForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    teamAction(e.submitter, $('#repoMsg'), { action: 'submit_repo', repo: e.target.repo.value });
+  });
+  $('#repoCheck')?.addEventListener('click', (e) => teamAction(e.target, $('#repoMsg'), { action: 'check_repo' }));
+  $('#keyForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const key = e.target.key.value.trim();
+    e.target.key.value = ''; // never leave the key in the page
+    teamAction(e.submitter, $('#keyMsg'), { action: 'submit_key', key });
+  });
+  $('#keyCheck')?.addEventListener('click', (e) => teamAction(e.target, $('#keyMsg'), { action: 'check_key' }));
+  $$('.checkinForm').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = f.querySelector('span.hint'), btn = e.submitter;
+    btn.disabled = true; msg.textContent = 'Uploading…';
+    try {
+      const image = await fileToBase64(await shrinkImage(f.image.files[0]));
+      await participantCall({ action: 'upload_checkin', week: Number(f.dataset.week), image, note: f.note.value });
+      await loadSetup(); renderTeam();
+    } catch (err) { msg.textContent = err.message; btn.disabled = false; }
+  }));
 }
 
 // ------------------------------------------------------------ start
@@ -179,7 +339,7 @@ async function start(session) {
 }
 
 try {
-  if (!configured) { useDemo(); show('app'); render(); }
+  if (!configured) fail(new Error(NOT_CONFIGURED));
   else {
     let started = false;
     sb.auth.onAuthStateChange((_e, session) => {
@@ -192,7 +352,7 @@ try {
 
 // ------------------------------------------------------------ your details
 async function participantCall(body) {
-  if (!sb) throw new Error('Demo: nothing is saved until the site is connected to Supabase.');
+  if (!sb) throw new Error(NOT_CONFIGURED);
   const token = (await sb.auth.getSession()).data.session?.access_token;
   return callFn('participant', { cohort_id: state.cohort, ...body }, token);
 }

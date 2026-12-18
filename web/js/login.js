@@ -1,7 +1,7 @@
 // login.html: a registered student asks for a sign-in link (Supabase Auth, no password). The link brings them
 // back to learn.html, signed in, for the cohort in ?c= if there was one.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { configured } from './api.js';
+import { configured, NOT_CONFIGURED } from './api.js';
 import { storedSession } from './account.js';
 
 const $ = (s) => document.querySelector(s);
@@ -13,7 +13,7 @@ const learnUrl = cohort ? `learn.html?c=${encodeURIComponent(cohort)}` : 'learn.
 if (storedSession()) location.replace(learnUrl);
 
 if (params.get('link') === 'expired') $('#expired').hidden = false;
-if (!configured) $('#demoNote').hidden = false;
+if (!configured) $('#notConnected').hidden = false;
 
 let sb = null;
 async function client() {
@@ -26,7 +26,7 @@ async function client() {
 
 /** Ask Supabase to email a sign-in link. Throws an Error with a message fit to show. */
 async function sendLink(email) {
-  if (!configured) throw new Error('Demo: sign-in works once the site is connected to Supabase.');
+  if (!configured) throw new Error(NOT_CONFIGURED);
   const { error } = await (await client()).auth.signInWithOtp({
     email,
     options: { emailRedirectTo: new URL(learnUrl, location.href).href },

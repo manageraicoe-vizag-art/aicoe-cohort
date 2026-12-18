@@ -1,7 +1,6 @@
-import { callFn, configured, esc, readPublic } from './api.js';
+import { callFn, configured, esc, NOT_CONFIGURED, readPublic } from './api.js';
 import { TURNSTILE_SITE_KEY } from './config.js';
 import { fmtRange, phase } from './cohorts.js';
-import { DEMO_COHORTS } from './demo.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -40,25 +39,18 @@ $('#changeCohort').addEventListener('click', (e) => { e.preventDefault(); pickCo
 $('#cohort').addEventListener('change', (e) => { const c = cohorts.find((x) => x.id === e.target.value); if (c) showCohort(c); });
 
 async function loadCohorts() {
-  const all = configured
-    ? await readPublic('cohorts?select=id,name,status,registration_deadline,starts_on,ends_on&status=eq.open&order=sort')
-    : DEMO_COHORTS;
+  const all = await readPublic('cohorts?select=id,name,status,registration_deadline,starts_on,ends_on&status=eq.open&order=sort');
   return all.filter((c) => phase(c) === 'registering');
 }
 
 try {
-  if (!configured) {
-    $('#closed').textContent = 'Demo: the site is not connected to Supabase yet (edit js/config.js), so registering will not work.';
-    $('#closed').hidden = false;
-  }
+  if (!configured) throw new Error(NOT_CONFIGURED);
   cohorts = await loadCohorts();
   cohorts.forEach((c) => $('#cohort').add(new Option(c.name, c.id)));
-  if (configured) {
-    const [s] = await readPublic('settings?select=contact&id=eq.1');
-    colleges = await readPublic('colleges?select=id,name&active=eq.true&order=name');
-    colleges.forEach((c) => $('#college').add(new Option(c.name, c.id)));
-    if (s) $('#contact').textContent = s.contact;
-  }
+  const [s] = await readPublic('settings?select=contact&id=eq.1');
+  colleges = await readPublic('colleges?select=id,name&active=eq.true&order=name');
+  colleges.forEach((c) => $('#college').add(new Option(c.name, c.id)));
+  if (s) $('#contact').textContent = s.contact;
   const chosen = cohorts.find((c) => c.id === wanted) ?? (cohorts.length === 1 ? cohorts[0] : null);
   if (!cohorts.length) closeForm('No cohort is open for registration right now. See all cohorts on the home page.');
   else if (wanted && !cohorts.some((c) => c.id === wanted)) closeForm('Registration for this cohort is closed. Other cohorts may be open: see the home page.');

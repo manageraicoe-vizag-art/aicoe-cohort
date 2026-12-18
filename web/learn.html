@@ -24,7 +24,6 @@
 </div></header>
 <main class="wrap learn" style="padding-bottom:40px">
   <h1>Your cohort<span class="dot">.</span></h1>
-  <p class="note" id="demoNote" hidden>Demo: the site is not connected to Supabase yet (edit js/config.js), so this shows a sample cohort.</p>
   <p class="errbox" id="err" role="alert" hidden></p>
 
   <section id="none" class="card" hidden>
@@ -45,6 +44,28 @@
     <div class="livebar" id="liveNow" hidden></div>
 
     <div class="note" id="thisWeek" hidden style="margin-top:18px"></div>
+
+    <section class="block" id="teamBox" hidden>
+      <div class="row between"><h3 id="teamTitle">Your team</h3><span id="readyBadge"></span></div>
+      <ul class="members" id="teamMembers"></ul>
+      <p class="errbox" id="teamErr" role="alert" hidden></p>
+
+      <h3 style="margin-top:22px">Before week 1</h3>
+      <p class="hint" id="setupIntro"></p>
+      <ol class="setup-steps">
+        <li id="stepRepo"></li>
+        <li id="stepKey"></li>
+      </ol>
+
+      <h3 style="margin-top:22px">Weekly team call</h3>
+      <p class="hint">Every week, meet as a team on Google Meet and upload a screenshot of the call with everyone's video or name tiles showing. One screenshot a week; uploading again replaces it.</p>
+      <div class="checkins" id="checkins"></div>
+
+      <h3 style="margin-top:22px">Weekly feedback and score</h3>
+      <p class="hint">After each Saturday 11:59 pm IST deadline we look at what your team merged into main: the week's files, and whether each of you merged at least 1 pull request and reviewed at least 1. An AI reviewer reads the pull requests and writes feedback. After week 3 the AI judges each team's whole project on the guide's criteria, and the top 25% of teams are selected. Teams never see other teams' scores or any ranking.</p>
+      <div class="scores" id="scoreBox"></div>
+      <div id="feedback"></div>
+    </section>
 
     <section class="block">
       <div class="row between"><h3>Upcoming live sessions</h3><button class="ghost small" id="icsBtn" hidden>Add to calendar</button></div>

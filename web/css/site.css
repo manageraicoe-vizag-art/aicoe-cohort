@@ -216,3 +216,38 @@ main.form > * { max-width: 840px; }
 .news p { margin: 4px 0 0; }
 ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 ul.plain li { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+
+/* team setup and weekly check-ins (learn.html, admin) */
+.members { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 8px; }
+.members li { border: 2px solid var(--rule); background: var(--panel); padding: 8px 10px; font-size: 14px; }
+.members li small { display: block; color: var(--muted); }
+.setup-steps { margin: 8px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 14px; }
+.setup-steps > li { padding-left: 4px; }
+.setup-steps form { margin-top: 8px; }
+.checkins { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; margin-top: 8px; }
+.checkin { border: 2px solid var(--rule); background: var(--panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.checkin img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--line); background: var(--soft); }
+.checkin.closed { border-style: dashed; color: var(--muted); }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chips .badge { cursor: default; }
+.chips button.badge { cursor: pointer; border: 0; }
+
+/* weekly feedback and scores (learn.html, admin Scores) */
+.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; margin-top: 8px; }
+.scores > p { grid-column: 1 / -1; margin: 0; }
+.score { border: 2px solid var(--rule); background: var(--panel); padding: 12px; }
+.score .big { font-size: 30px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.score .big small { font-size: 14px; color: var(--muted); font-weight: 600; }
+.parts { list-style: none; margin: 10px 0 6px; padding: 0; font-size: 14px; }
+.parts li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.parts li b { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+.feedback { border: 2px solid var(--rule); background: var(--panel); padding: 12px; margin-top: 12px; }
+.feedback ul { margin: 4px 0 8px; padding-left: 20px; }
+.feedback p { margin: 8px 0 0; }
+.flag { color: var(--err); }
+.weights .row { gap: 10px; }
+.weights label { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); }
+.weights input { width: 90px; }
+.judge td input { width: 80px; }
+dialog.dialog-wide { width: min(1080px, calc(100vw - 32px)); }
+dialog h4 { margin: 18px 0 6px; }

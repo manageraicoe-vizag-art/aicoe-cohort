@@ -40,7 +40,7 @@
     <p id="loginMsg" class="hint" style="margin-top:12px"></p>
   </section>
 
-  <p class="note" id="demoNote" hidden>Demo: the site is not connected to Supabase yet (edit js/config.js), so this admin needs no sign-in and shows sample data. Changes last until you reload; emails are only listed under Emails, never sent. View as: <a href="admin.html">RTIH admin</a> · <a href="admin.html?as=coordinator">college coordinator</a>.</p>
+  <p class="errbox" id="notConnected" hidden></p>
   <section id="app" hidden>
     <nav class="tabs" role="tablist" id="tabs"></nav>
 
@@ -77,15 +77,24 @@
           <button id="publishTeams" disabled>Publish and email teams</button>
         </div>
         <div id="draftTeams" class="teamgrid"></div>
-        <h3 style="margin-top:24px">Published teams and API keys</h3>
-        <p class="hint">Paste each team's key from the college's OpenAI organisation (one project per team, hard limit on). Keys are stored encrypted; only the last 4 characters are shown again.</p>
+        <h3 style="margin-top:24px">Team setup and weekly calls</h3>
+        <p class="hint">Before week 1 each team's leader adds the team's GitHub repository and OpenAI API key on the cohort page. The repository is ready when every member is a collaborator; the key is ready when it works and has credit (checked with one tiny OpenAI call). Teams upload a screenshot of their Google Meet call every week (W1, W2, …: click one to open it). If RTIH sets up a team's key instead, paste it here: it is checked, stored encrypted, and sent with "Email keys to team leaders".</p>
         <div class="tablebox"><table id="keyTable"></table></div>
         <div class="row" style="margin-top:12px">
-          <button id="sendKeys">Email keys to key holders</button>
+          <button id="remindSetup">Remind teams that aren't ready</button>
+          <button class="ghost" id="remindCheckins">Remind teams without this week's screenshot</button>
+          <button class="ghost" id="sendKeys">Email keys to team leaders</button>
           <button class="ghost small" id="resendTeams">Resend team emails that failed</button>
           <button class="danger small" id="deleteKeys">Delete this college's keys</button>
         </div>
       </div>
+    </div>
+
+    <div data-tab="scores" hidden>
+      <p class="hint" style="margin-top:0">After each Saturday deadline the scoring job reads every published team's repository: the files on main, who merged a pull request and who reviewed one, and an AI review of the week's pull requests. It checks again after the Wednesday late window. Teams see their own feedback and score, never a rank. Two missed weeks take a team out. After the last late window the AI judges every team's whole project on the guide's criteria (several runs, the middle mark kept), then selects the top teams and emails them. You can change any mark, score or the selection here.</p>
+      <div class="row" id="scoreActions" style="margin-bottom:12px"></div>
+      <div class="grid3" id="scoreStats" style="margin-bottom:14px"></div>
+      <div class="tablebox"><table id="scoreTable"></table></div>
     </div>
 
     <div data-tab="cohorts" hidden>
@@ -144,6 +153,19 @@
         <label class="f">Contact email <input type="email" name="contact"></label>
         <label class="f">Website address <small>Used in email links, e.g. https://cohort.aicoe-vizag.rtih.co.in</small><input type="url" name="site_url"></label>
         <label class="f">Keep data for (days) <small>After a cohort ends</small><input type="number" name="retention_days" min="1" max="3650"></label>
+        <label class="f">GitHub checker account <small>The GitHub username teams add as a collaborator, so we can check their repository. Its token is the GITHUB_TOKEN server secret.</small><input type="text" name="github_checker" autocapitalize="none" spellcheck="false" placeholder="rtih-aicoe-checker"></label>
+        <h3 class="full" style="margin:14px 0 0">Scoring</h3>
+        <p class="full hint">The weekly scoring job and the team and individual scores. Weights are points out of 100; a part that can't be scored yet is left out and the rest scaled up.</p>
+        <label class="f">Starter repository <small>owner/name: teams' repositories should be created from it</small><input type="text" name="starter_repo" autocapitalize="none" spellcheck="false" placeholder="rtih-aicoe/aicoe-team-starter"></label>
+        <label class="check"><input type="checkbox" name="hold_feedback"> Review each week's feedback before teams see it <small>Off: teams see it as soon as the job has run</small></label>
+        <fieldset class="full weights"><legend>Team score</legend><div id="wTeam" class="row"></div></fieldset>
+        <fieldset class="full weights"><legend>Individual score</legend><div id="wMember" class="row"></div></fieldset>
+        <label class="check"><input type="checkbox" name="auto_select"> Select the top teams automatically <small>After the final judging, the scoring job selects and emails them. Off: you confirm the selection under Scores</small></label>
+        <label class="f">Final judging runs <small>Each team is judged this many times and each criterion keeps the middle mark (1 to 5)</small><input type="number" name="judge_runs" min="1" max="5"></label>
+        <label class="f">Selected to present (% of teams) <input type="number" name="select_pct" min="1" max="100"></label>
+        <label class="f">Missed weeks that take a team out <input type="number" name="team_out_after" min="1" max="10"></label>
+        <label class="f">Weeks without 1 PR + 1 review that rule a member out of the Distinction <input type="number" name="member_out_after" min="1" max="10"></label>
+        <label class="f full">Deliverables <small>One line per week, "1: prepare.py, build_db.py". File names are found in any folder; * matches anything.</small><textarea name="deliverables" rows="4" spellcheck="false"></textarea></label>
         <div class="full"><button type="submit">Save settings</button></div>
       </form>
     </div>

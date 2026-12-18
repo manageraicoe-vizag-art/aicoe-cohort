@@ -1,6 +1,8 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 export const configured = !SUPABASE_URL.includes('YOUR-PROJECT');
+/** Shown on every page until js/config.js is filled in. The pages never show made-up data. */
+export const NOT_CONFIGURED = 'This site is not connected to its database yet: fill in js/config.js (see the README).';
 
 const headers = (token) => ({
   apikey: SUPABASE_ANON_KEY,

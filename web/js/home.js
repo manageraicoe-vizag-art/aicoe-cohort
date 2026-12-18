@@ -1,7 +1,6 @@
 // index.html: every cohort that is open, starting, running or completed.
-import { configured, esc, readPublic } from './api.js';
+import { configured, esc, NOT_CONFIGURED, readPublic } from './api.js';
 import { fmtDay, fmtRange, forLanding, PHASE_LABEL, weeks } from './cohorts.js';
-import { DEMO_COHORTS } from './demo.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -22,7 +21,7 @@ function card(c) {
 }
 
 async function load() {
-  if (!configured) { $('#demoNote').hidden = false; return DEMO_COHORTS; }
+  if (!configured) throw new Error(NOT_CONFIGURED);
   const [cohorts, settings] = await Promise.all([
     readPublic('cohorts?select=id,name,summary,status,registration_deadline,starts_on,ends_on,team_size,sort&status=neq.draft&status=neq.archived&order=sort'),
     readPublic('settings?select=contact&id=eq.1').catch(() => []),

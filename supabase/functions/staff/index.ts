@@ -1,12 +1,14 @@
 // Signed-in staff only. Every change in the admin UI comes through here, so the role is checked on the
 // server, the change is written to the audit log, and the right email goes out.
 import { audit, db, getCohort, getSettings, safeText, serve, str, UserError } from "../_shared/common.ts";
+import { checkRepo, recheckKey, submitKey } from "../_shared/checks.ts";
 import { emails, sendBatch, sendEmail } from "../_shared/email.ts";
+import { notifyLeaderChanged, notifySelected, notifyWithdrawn, remindCheckins, remindSetup, sendFeedback } from "../_shared/notify.ts";
+import { DELIVERY, override, panelMarks, parseDeliverables, scoringSettings } from "../_shared/scoring.ts";
 import { matchAttendance, missingSessions, weeklySessions } from "../_shared/sessions.ts";
-import { isEmail, multiline } from "../_shared/text.ts";
+import { checkinWeeks, KEY_ROLE } from "../_shared/setup.ts";
+import { GITHUB_RE, githubUser, isEmail, multiline } from "../_shared/text.ts";
 import * as check from "../_shared/validate.ts";
-
-const KEY_ROLE = "Infra and testing";
 type Staff = { email: string; role: "admin" | "coordinator"; college_id: string | null };
 
 async function whoIs(req: Request): Promise<Staff> {
@@ -29,6 +31,16 @@ async function student(id: string) {
   if (!data) throw new UserError("Student not found.");
   return data;
 }
+
+async function publishedTeam(id: unknown) {
+  const { data } = await db.from("teams").select("*").eq("id", str(id, 40)).maybeSingle();
+  if (!data) throw new UserError("Team not found.");
+  if (data.status !== "published") throw new UserError("Publish the teams first.");
+  return data;
+}
+
+/** The team leader; teams saved before leaders existed fall back to the key holder, then the first member. */
+const leaderOf = (t: any, ms: any[]) => ms.find((m) => m.id === t.leader_id) ?? ms.find((m) => m.team_role === KEY_ROLE) ?? ms[0];
 
 async function session(id: string) {
   const { data } = await db.from("sessions").select("*").eq("id", str(id, 40)).maybeSingle();
@@ -65,10 +77,10 @@ async function emailTeams(teams: any[], college: string, c: any, s: any, only: (
   const items: Parameters<typeof sendBatch>[0] = [];
   for (const t of teams) {
     const ms = (members ?? []).filter((m) => m.team_id === t.id);
-    const holder = ms.find((m) => m.team_role === KEY_ROLE) ?? ms[0];
+    const leader = leaderOf(t, ms);
     for (const m of ms) {
       if (!only(m, t)) continue;
-      const e = emails.team(m, t, ms, holder, c, s);
+      const e = emails.team(m, t, ms, leader, c, s);
       items.push({ kind: "team", to: m.email, subject: e.subject, text: e.text, who: { student_id: m.id, team_id: t.id, college_id: college, cohort_id: c.id } });
     }
   }
@@ -91,6 +103,7 @@ serve(async (req, b) => {
     }
     await db.from("students").update({ status: "withdrawn", team_id: null, team_role: null }).eq("id", st.id);
     await audit(me.email, "withdrawn", st.reference, { reason: safeText(str(b.reason, 300)), cohort: st.cohort_id });
+    await notifyWithdrawn(st);
     return { status: "withdrawn" };
   }
 
@@ -152,16 +165,64 @@ serve(async (req, b) => {
   }
 
   if (a === "set_key") {
+    // A key RTIH set up for the team. Checked like a key the team gives us; emailed later with "send_keys".
     adminOnly(me);
-    const key = str(b.key, 300);
-    if (!/^sk-[A-Za-z0-9_\-]{20,}$/.test(key)) throw new UserError("That doesn't look like an OpenAI API key (it should start with sk-).");
-    const { data: t } = await db.from("teams").select("id, name, status").eq("id", str(b.team_id, 40)).maybeSingle();
-    if (!t) throw new UserError("Team not found.");
-    if (t.status !== "published") throw new UserError("Publish the teams before adding keys.");
-    const { error } = await db.rpc("app_store_team_key", { p_team: t.id, p_key: key });
-    if (error) throw error;
-    await audit(me.email, "key_saved", t.name, { last4: key.slice(-4) });
-    return { last4: key.slice(-4) };
+    const t = await publishedTeam(b.team_id);
+    const r = await submitKey(t, str(b.key, 300), me.email, { emailed: false });
+    if (!r.stored) throw new UserError(r.message);
+    await audit(me.email, "key_saved", t.name, { last4: r.last4, status: r.key_status });
+    return r;
+  }
+
+  if (a === "check_repo") {
+    adminOnly(me);
+    const t = await publishedTeam(b.team_id);
+    const r = await checkRepo(t, { throttle: false });
+    await audit(me.email, "repo_checked", t.name, { status: r.repo_status });
+    return r;
+  }
+
+  if (a === "check_key") {
+    adminOnly(me);
+    const t = await publishedTeam(b.team_id);
+    const r = await recheckKey(t, { throttle: false });
+    await audit(me.email, "key_checked", t.name, { status: r.key_status });
+    return r;
+  }
+
+  if (a === "set_leader") {
+    adminOnly(me);
+    const t = await publishedTeam(b.team_id);
+    const st = await student(b.student_id);
+    if (st.team_id !== t.id || st.status === "withdrawn") throw new UserError("That student is not in this team.");
+    if (t.leader_id === st.id) return { leader_id: st.id };
+    await db.from("teams").update({ leader_id: st.id }).eq("id", t.id);
+    await audit(me.email, "leader_set", t.name, { leader: st.reference });
+    await notifyLeaderChanged({ ...t, leader_id: st.id });
+    return { leader_id: st.id };
+  }
+
+  if (a === "remind_setup") {
+    // Every team of the college that is not ready for week 1: each member is told what is left.
+    adminOnly(me);
+    const c = await getCohort(str(b.cohort_id, 40));
+    const { data: teams } = await db.from("teams").select("*").eq("cohort_id", c.id).eq("college_id", str(b.college_id, 40)).eq("status", "published");
+    const r = await remindSetup(teams ?? []);
+    await audit(me.email, "setup_reminder", `${c.id}/${b.college_id}`, r);
+    return r;
+  }
+
+  if (a === "remind_checkins") {
+    // Every team of the college without a screenshot for the week (default: the latest open week).
+    adminOnly(me);
+    const c = await getCohort(str(b.cohort_id, 40));
+    const { open } = checkinWeeks(c);
+    const week = Number(b.week) || open.at(-1) || 0;
+    if (!open.includes(week)) throw new UserError(open.length ? `Check-ins are open for week ${open.join(", ")}.` : "Check-ins are not open for this cohort yet.");
+    const { data: teams } = await db.from("teams").select("*").eq("cohort_id", c.id).eq("college_id", str(b.college_id, 40)).eq("status", "published");
+    const r = await remindCheckins(teams ?? [], week);
+    await audit(me.email, "checkin_reminder", `${c.id}/${b.college_id}`, { week, ...r });
+    return { week, ...r };
   }
 
   if (a === "send_keys") {
@@ -174,7 +235,7 @@ serve(async (req, b) => {
     const failed: string[] = [];
     for (const t of teams ?? []) {
       const { data: ms } = await db.from("students").select("*").eq("team_id", t.id);
-      const holder = (ms ?? []).find((m) => m.team_role === KEY_ROLE) ?? (ms ?? [])[0];
+      const holder = leaderOf(t, ms ?? []);
       const { data: key } = await db.rpc("app_get_team_key", { p_team: t.id });
       if (!holder || !key) { failed.push(t.name); continue; }
       const e = emails.key(holder, t, key as string, c, s);
@@ -412,14 +473,144 @@ serve(async (req, b) => {
     return { email };
   }
 
+  // ------------------------------------------------ scoring (admins). The weekly job writes team_weeks and
+  // member_weeks; staff release and correct feedback, fix a delivery the job got wrong, change the AI's judging marks,
+  // override a score with a reason, and confirm which teams are selected. Coordinators only read.
+  const weekArg = (v: unknown) => {
+    const w = Number(v);
+    if (!Number.isInteger(w) || w < 1 || w > 52) throw new UserError("Choose a week.");
+    return w;
+  };
+  const teamWeek = async (teamId: unknown, week: number) => {
+    const t = await publishedTeam(teamId);
+    const { data } = await db.from("team_weeks").select("team_id, week, delivery").eq("team_id", t.id).eq("week", week).maybeSingle();
+    if (!data) throw new UserError(`${t.name} has not been scored for week ${week} yet.`);
+    return t;
+  };
+
+  if (a === "release_feedback") {
+    adminOnly(me);
+    const c = await getCohort(str(b.cohort_id, 40));
+    const week = weekArg(b.week);
+    const { data: rows, error } = await db.from("team_weeks").update({ released_at: new Date().toISOString() })
+      .eq("cohort_id", c.id).eq("week", week).is("released_at", null).select("team_id, week, cohort_id");
+    if (error) throw error;
+    const r = await sendFeedback(rows ?? []);
+    await audit(me.email, "feedback_released", c.id, { week, released: rows?.length ?? 0, ...r });
+    return { released: rows?.length ?? 0, ...r };
+  }
+
+  if (a === "edit_feedback") {
+    adminOnly(me);
+    const week = weekArg(b.week);
+    const t = await teamWeek(b.team_id, week);
+    const f = b.feedback ?? {};
+    const lines = (v: unknown) => (Array.isArray(v) ? v : String(v ?? "").split("\n")).map((x) => safeText(str(x, 300))).filter(Boolean).slice(0, 5);
+    const feedback = { summary: safeText(multiline(f.summary, 600)), good: lines(f.good), missing: lines(f.missing), next: lines(f.next) };
+    const { error } = await db.from("team_weeks").update({ feedback }).eq("team_id", t.id).eq("week", week);
+    if (error) throw error;
+    await audit(me.email, "feedback_edited", t.name, { week });
+    return { feedback };
+  }
+
+  if (a === "set_delivery") {
+    adminOnly(me);
+    const week = weekArg(b.week);
+    const t = await teamWeek(b.team_id, week);
+    const delivery = str(b.delivery, 20);
+    if (!(DELIVERY as readonly string[]).includes(delivery)) throw new UserError("Choose on time, late, pending or missed.");
+    const note = safeText(multiline(b.note, 500));
+    if (note.length < 3) throw new UserError("Say why: the reason is kept with the change.");
+    const { error } = await db.from("team_weeks").update({ delivery, delivery_note: note }).eq("team_id", t.id).eq("week", week);
+    if (error) throw error;
+    await audit(me.email, "delivery_set", t.name, { week, delivery, note });
+    return { delivery };
+  }
+
+  if (a === "save_judging") {
+    adminOnly(me);
+    const t = await publishedTeam(b.team_id);
+    const row = {
+      team_id: t.id, cohort_id: t.cohort_id, college_id: t.college_id, panel: panelMarks(b.panel),
+      panel_note: safeText(multiline(b.panel_note, 2000)) || null, ...override(b.override_score, b.override_reason),
+      updated_by: me.email, updated_at: new Date().toISOString(),
+    };
+    const { error } = await db.from("team_judging").upsert(row, { onConflict: "team_id" });
+    if (error) throw error;
+    await audit(me.email, "judging_saved", t.name, { panel: row.panel, override_score: row.override_score, override_reason: row.override_reason });
+    return {};
+  }
+
+  if (a === "save_member_judging") {
+    adminOnly(me);
+    const st = await student(b.student_id);
+    const distinction = b.distinction === "include" || b.distinction === "exclude" ? b.distinction : null;
+    const ov = override(b.override_score, b.reason);
+    if (!distinction && ov.override_score === null) {
+      await db.from("member_judging").delete().eq("student_id", st.id);
+      await audit(me.email, "member_judging_cleared", st.reference);
+      return {};
+    }
+    const reason = safeText(multiline(b.reason, 1000));
+    if (reason.length < 3) throw new UserError("Say why: the reason is kept with the change.");
+    const row = { student_id: st.id, cohort_id: st.cohort_id, college_id: st.college_id, override_score: ov.override_score, distinction, reason,
+      updated_by: me.email, updated_at: new Date().toISOString() };
+    const { error } = await db.from("member_judging").upsert(row, { onConflict: "student_id" });
+    if (error) throw error;
+    await audit(me.email, "member_judging_saved", st.reference, { override_score: row.override_score, distinction, reason });
+    return {};
+  }
+
+  if (a === "select_teams") {
+    // Staff choose the teams that present at RTIH, in place of (or after) the scoring job's automatic selection.
+    // Everyone else in the cohort is unselected. Each newly selected team is emailed once (a team unselected and
+    // selected again is not emailed twice). The cohort is marked as selected, so the job never selects over it.
+    adminOnly(me);
+    const c = await getCohort(str(b.cohort_id, 40));
+    const ids = new Set((Array.isArray(b.team_ids) ? b.team_ids : []).map((x: unknown) => str(x, 40)).slice(0, 500));
+    const { data: teams, error } = await db.from("teams").select("id, name, college_id").eq("cohort_id", c.id).eq("status", "published");
+    if (error) throw error;
+    const unknown = [...ids].filter((id) => !(teams ?? []).some((t) => t.id === id));
+    if (unknown.length) throw new UserError("Some of those teams are not published teams of this cohort.");
+    const now = new Date().toISOString();
+    const { data: had } = await db.from("team_judging").select("team_id, selected, selected_at, selected_by").eq("cohort_id", c.id);
+    const before = new Map((had ?? []).map((x) => [x.team_id, x]));
+    const rows = (teams ?? []).map((t) => ({
+      team_id: t.id, cohort_id: c.id, college_id: t.college_id, selected: ids.has(t.id),
+      selected_at: ids.has(t.id) ? (before.get(t.id)?.selected ? before.get(t.id)!.selected_at : now) : null,
+      selected_by: ids.has(t.id) ? (before.get(t.id)?.selected ? before.get(t.id)!.selected_by ?? "staff" : "staff") : null,
+      updated_by: me.email, updated_at: now,
+    }));
+    const { error: e2 } = await db.from("team_judging").upsert(rows, { onConflict: "team_id" });
+    if (e2) throw e2;
+    await db.from("cohorts").update({ selection_at: now, selection_by: "staff" }).eq("id", c.id);
+    const mail = await notifySelected([...ids]);
+    await audit(me.email, "teams_selected", c.id, { teams: (teams ?? []).filter((t) => ids.has(t.id)).map((t) => t.name), ...mail });
+    return { selected: ids.size, ...mail };
+  }
+
   if (a === "save_settings") {
     // What every cohort shares. Dates, links and registration are set per cohort.
     adminOnly(me);
     const x = b.settings ?? {};
     const contact = str(x.contact, 120);
     if (contact && !isEmail(contact)) throw new UserError("Contact: enter a valid email.");
+    const checker = githubUser(x.github_checker).slice(0, 39);
+    if (checker && !GITHUB_RE.test(checker)) throw new UserError("GitHub checker account: that username is not valid.");
+    const starter = str(x.starter_repo, 140).replace(/^https:\/\/github\.com\//, "").replace(/\.git$|\/$/g, "");
+    if (starter && !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(starter)) throw new UserError("Starter repository: write it as owner/name.");
+    let scoring = s.scoring ?? {};
+    if (x.scoring !== undefined) {
+      const sc = { ...(x.scoring ?? {}) };
+      if (typeof sc.deliverables === "string") sc.deliverables = parseDeliverables(sc.deliverables);
+      scoring = scoringSettings(sc);
+    }
     const row = {
       contact: contact || s.contact,
+      github_checker: checker || null,
+      starter_repo: x.starter_repo === undefined ? s.starter_repo : starter || null,
+      hold_feedback: x.hold_feedback === undefined ? s.hold_feedback : Boolean(x.hold_feedback),
+      scoring,
       site_url: str(x.site_url, 200).replace(/\/$/, "") || null,
       retention_days: Number(x.retention_days) > 0 ? Math.min(3650, Math.floor(Number(x.retention_days))) : s.retention_days,
       updated_at: new Date().toISOString(),

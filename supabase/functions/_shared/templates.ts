@@ -25,7 +25,7 @@ You're registered for ${c.name}. Your reference is ${st.reference}. There is no 
 The cohort starts on ${fmtDay(c.starts_on)}.
 
 What happens next:
-  1. After registration closes we form mixed teams of ${c.team_size ?? 4} from ${col.name} and email you your team, teammates and role.
+  1. After registration closes we form mixed teams of ${c.team_size ?? 4} from ${col.id === "other" ? "the students whose colleges aren't on our list" : col.name} and email you your team, teammates and role.
   2. Your team buys its own OpenAI API credit together. This is the one requirement to take part; teams spend about Rs 300 per person on average.
   3. Live sessions: ${c.session_info}. Each week's guide covers everything, so attending is optional. Recordings are posted afterwards.
 

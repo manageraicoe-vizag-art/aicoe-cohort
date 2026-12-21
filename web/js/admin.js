@@ -12,7 +12,7 @@ const sb = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
-const STUDENT_COLS = 'id, reference, cohort_id, college_id, name, student_id, email, phone, year, branch, github, coding, data, ui, writing, presenting, github_comfort, knows, consent_share_phone, consent_startups, status, team_id, team_role, created_at';
+const STUDENT_COLS = 'id, reference, cohort_id, college_id, college_other, name, student_id, email, phone, year, branch, github, coding, data, ui, writing, presenting, github_comfort, knows, consent_share_phone, consent_startups, status, team_id, team_role, created_at';
 // Registration is free, so a registration is a place: "confirmed" is shown as Registered.
 const STATUS = { confirmed: 'Registered', withdrawn: 'Withdrawn' };
 const SKILLS = [['coding', 'Code'], ['data', 'Data'], ['ui', 'UI'], ['writing', 'Write'], ['presenting', 'Present'], ['github_comfort', 'Git']];
@@ -32,6 +32,8 @@ function toast(msg) {
 async function token() { return (await sb.auth.getSession()).data.session?.access_token; }
 async function staffCall(body) { return callFn('staff', body, await token()); }
 const collegeName = (id) => state.colleges.find((c) => c.id === id)?.name ?? id;
+/** A student's college: the typed name when they chose "Other". */
+const studentCollege = (s) => (s.college_other ? `Other: ${s.college_other}` : collegeName(s.college_id));
 const fmtDate = (d) => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 const statusLabel = (s) => STATUS[s] ?? s;
 const isAdmin = () => state.me?.role === 'admin';
@@ -200,13 +202,13 @@ function renderOverview() {
 function filteredStudents() {
   const st = $('#fStatus').value, q = $('#fSearch').value.trim().toLowerCase();
   return state.students.filter((s) => inScope(s) && (!st || s.status === st) &&
-    (!q || [s.name, s.email, s.student_id, s.reference, s.github, s.phone].some((v) => String(v ?? '').toLowerCase().includes(q))));
+    (!q || [s.name, s.email, s.student_id, s.reference, s.github, s.phone, s.college_other].some((v) => String(v ?? '').toLowerCase().includes(q))));
 }
 function renderStudents() {
   const list = filteredStudents();
   const shown = list.slice(0, 500);
   $('#studentTable').innerHTML = `<thead><tr><th>Ref</th><th>Name</th>${state.college ? '' : '<th>College</th>'}<th>Student ID</th><th>Year · branch</th><th>GitHub</th><th>Status</th><th>Team</th><th></th></tr></thead><tbody>` +
-    shown.map((s) => `<tr><td>${esc(s.reference)}</td><td>${esc(s.name)}<br><span class="hint">${esc(s.email)}</span></td>${state.college ? '' : `<td>${esc(collegeName(s.college_id))}</td>`}
+    shown.map((s) => `<tr><td>${esc(s.reference)}</td><td>${esc(s.name)}<br><span class="hint">${esc(s.email)}</span></td>${state.college ? '' : `<td>${esc(studentCollege(s))}</td>`}
       <td>${esc(s.student_id)}</td><td>${esc(s.year)} · ${esc(s.branch)}</td><td>${s.github ? esc(s.github) : '<span class="hint">none</span>'}</td><td><span class="badge ${s.status}">${esc(statusLabel(s.status))}</span></td>
       <td>${esc(state.teams.find((t) => t.id === s.team_id)?.name ?? '')}</td>
       <td><button class="small ghost" data-open="${s.id}">Open</button></td></tr>`).join('') + '</tbody>';
@@ -222,7 +224,7 @@ async function openStudent(id) {
   const team = state.teams.find((t) => t.id === s.team_id);
   const body = `<dl class="kv">
     <dt>Reference</dt><dd>${esc(s.reference)} <span class="badge ${s.status}">${esc(statusLabel(s.status))}</span></dd>
-    <dt>College</dt><dd>${esc(col?.name)}</dd><dt>Student ID</dt><dd>${esc(s.student_id)}</dd>
+    <dt>College</dt><dd>${esc(s.college_other ? `Other: ${s.college_other}` : col?.name)}</dd><dt>Student ID</dt><dd>${esc(s.student_id)}</dd>
     <dt>Email</dt><dd>${esc(s.email)}</dd><dt>Mobile</dt><dd>+91 ${esc(s.phone)}</dd>
     <dt>Year · branch</dt><dd>${esc(s.year)} · ${esc(s.branch)}</dd><dt>GitHub</dt><dd>${s.github ? `<a href="https://github.com/${encodeURIComponent(s.github)}" target="_blank" rel="noopener">${esc(s.github)}</a>` : 'not given'}</dd>
     <dt>Skills</dt><dd>${SKILLS.map(([k, l]) => `${l} ${s[k]}`).join(' · ')}</dd>
@@ -249,7 +251,7 @@ async function openStudent(id) {
 
 $('#exportCsv').addEventListener('click', () => {
   const cols = ['registered_at', 'reference', 'college', 'name', 'student_id', 'email', 'phone', 'year', 'branch', 'github', 'coding', 'data', 'ui', 'writing', 'presenting', 'github_comfort', 'knows', 'consent_share_phone', 'consent_startups', 'status', 'team', 'team_role'];
-  const rows = filteredStudents().map((s) => ({ ...s, registered_at: s.created_at, college: collegeName(s.college_id), status: statusLabel(s.status),
+  const rows = filteredStudents().map((s) => ({ ...s, registered_at: s.created_at, college: studentCollege(s), status: statusLabel(s.status),
     consent_share_phone: s.consent_share_phone ? 'yes' : 'no', consent_startups: s.consent_startups ? 'yes' : 'no', team: state.teams.find((t) => t.id === s.team_id)?.name ?? '' }));
   const cell = (v) => { const t = String(v ?? '').replace(/^[=+\-@]/, "'$&"); return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n');
@@ -655,7 +657,7 @@ $('#publishAll').addEventListener('click', async (e) => {
 });
 $('#exportAttendance').addEventListener('click', () => {
   const people = state.students.filter((s) => inScope(s) && s.status !== 'withdrawn')
-    .map((s) => ({ ...s, college: collegeName(s.college_id), team: state.teams.find((t) => t.id === s.team_id)?.name ?? '' }));
+    .map((s) => ({ ...s, college: studentCollege(s), team: state.teams.find((t) => t.id === s.team_id)?.name ?? '' }));
   const csv = attendanceCsv(cohortSessions(), state.attendance, people);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));

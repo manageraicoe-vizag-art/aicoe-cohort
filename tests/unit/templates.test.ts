@@ -118,3 +118,9 @@ test("selected email: presenting at RTIH, and the member's own Distinction", () 
   assert.match(no.text, /completion certificate/);
   assert.doesNotMatch(no.text, /You will receive the Distinction/);
 });
+
+test("welcome for an Other-college student doesn't name a college called Other", () => {
+  const m = emails.welcome(st, { id: "other", name: "Other" }, c, s);
+  assert.match(m.text, /students whose colleges aren't on our list/);
+  assert.doesNotMatch(m.text, /from Other/);
+});

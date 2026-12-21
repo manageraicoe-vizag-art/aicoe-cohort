@@ -3,6 +3,8 @@
 import { UserError } from "./errors.ts";
 import { GITHUB_RE, githubUser, isDate, isEmail, mobile, multiline, RATINGS, safeText, SLUG_RE, str, url } from "./text.ts";
 
+/** The college id students pick when theirs isn't listed; they type its name in college_other. */
+export const OTHER_COLLEGE = "other";
 export const YEARS = ["1st year", "2nd year", "3rd year", "4th year", "5th year", "PG"];
 export const KINDS = ["live", "recorded"] as const;
 export const COHORT_STATUSES = ["draft", "open", "running", "completed", "archived"] as const;
@@ -10,6 +12,7 @@ export const COHORT_STATUSES = ["draft", "open", "running", "completed", "archiv
 export type Registration = {
   cohort_id: string;
   college_id: string;
+  college_other: string | null;
   name: string;
   student_id: string;
   email: string;
@@ -34,6 +37,7 @@ export function registration(b: Record<string, unknown>): Registration {
   const st: Registration = {
     cohort_id: str(b.cohort_id, 40),
     college_id: str(b.college_id, 40),
+    college_other: null,
     name: safeText(str(b.name, 80)),
     student_id: safeText(str(b.student_id, 30)).toUpperCase(),
     email: str(b.email, 100).toLowerCase(),
@@ -51,6 +55,10 @@ export function registration(b: Record<string, unknown>): Registration {
 
   if (!SLUG_RE.test(st.cohort_id)) throw new UserError("Choose the cohort you are registering for.");
   if (!st.college_id) throw new UserError("Choose your college from the list.");
+  if (st.college_id === OTHER_COLLEGE) {
+    st.college_other = safeText(str(b.college_other, 120)).replace(/\s+/g, " ") || null;
+    if (!st.college_other || st.college_other.length < 2) throw new UserError("Enter the name of your college.");
+  }
   if (st.name.length < 2) throw new UserError("Enter your full name.");
   if (!st.student_id) throw new UserError("Enter your college student ID.");
   if (!isEmail(st.email)) throw new UserError("Enter a valid email address.");

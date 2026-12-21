@@ -103,3 +103,11 @@ test("participants may change their GitHub username or withdraw, nothing else", 
   fails(() => participantChange({ cohort_id: "abc", action: "set_status", status: "confirmed" }), /Unknown action/);
   fails(() => participantChange({ action: "withdraw", confirm: true }), /cohort/);
 });
+
+test("a student whose college isn't listed picks Other and types its name", () => {
+  assert.equal(registration(form()).college_other, null);
+  assert.equal(registration(form({ college_other: "Ignored College" })).college_other, null);
+  assert.equal(registration(form({ college_id: "other", college_other: "  Sri   Venkateswara College " })).college_other, "Sri Venkateswara College");
+  fails(() => registration(form({ college_id: "other" })), /name of your college/);
+  fails(() => registration(form({ college_id: "other", college_other: "=" })), /name of your college/);
+});

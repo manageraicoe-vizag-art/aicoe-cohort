@@ -18,6 +18,12 @@ BRANCHES.forEach((b) => $('#branch').add(new Option(b, b)));
 $('#ratings').innerHTML = RATINGS.map(([k, l]) => `<fieldset class="rate"><legend>${l}</legend><div class="seg" role="radiogroup" aria-label="${l}">` +
   [1, 2, 3].map((v) => `<input type="radio" id="${k}${v}" name="${k}" value="${v}"><label for="${k}${v}">${v}</label>`).join('') + '</div></fieldset>').join('');
 $('#branch').addEventListener('change', (e) => { $('#branchOtherWrap').hidden = e.target.value !== 'Other'; });
+const OTHER = 'other'; // the college id for "my college isn't listed"; the student types its name
+$('#college').addEventListener('change', (e) => {
+  const other = e.target.value === OTHER;
+  $('#collegeOtherWrap').hidden = !other;
+  if (other) form.college_other.focus(); else setErr('college_other', '');
+});
 
 // ---- which cohort: the one in the link (?c=), the only open one, or the student picks
 function closeForm(msg) { $('#closed').textContent = msg; $('#closed').hidden = false; form.hidden = true; $('.steps').hidden = true; }
@@ -49,7 +55,8 @@ try {
   cohorts.forEach((c) => $('#cohort').add(new Option(c.name, c.id)));
   const [s] = await readPublic('settings?select=contact&id=eq.1');
   colleges = await readPublic('colleges?select=id,name&active=eq.true&order=name');
-  colleges.forEach((c) => $('#college').add(new Option(c.name, c.id)));
+  colleges.filter((c) => c.id !== OTHER).forEach((c) => $('#college').add(new Option(c.name, c.id)));
+  if (colleges.some((c) => c.id === OTHER)) $('#college').add(new Option('Other (not listed)', OTHER));
   if (s) $('#contact').textContent = s.contact;
   const chosen = cohorts.find((c) => c.id === wanted) ?? (cohorts.length === 1 ? cohorts[0] : null);
   if (!cohorts.length) closeForm('No cohort is open for registration right now. See all cohorts on the home page.');
@@ -70,7 +77,8 @@ function validate(s) {
   const need = (n, m) => { ok = setErr(n, v(n) ? '' : m) && ok; };
   if (s === 1) {
     need('cohort_id', 'Choose the cohort you are registering for.');
-    need('college_id', 'Choose your college.'); need('name', 'Enter your full name.'); need('student_id', 'Enter your college student ID.');
+    need('college_id', 'Choose your college.');
+    if (v('college_id') === OTHER) need('college_other', "Enter your college's name."); need('name', 'Enter your full name.'); need('student_id', 'Enter your college student ID.');
     need('year', 'Choose your year.'); need('branch', 'Choose your branch.');
     if (v('branch') === 'Other') need('branch_other', 'Enter your branch.');
     form.phone.value = v('phone').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
@@ -103,7 +111,7 @@ $$('[data-back]').forEach((b) => b.addEventListener('click', () => go(step - 1))
 form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && step < 3) { e.preventDefault(); $(`[data-step="${step}"] [data-next]`).click(); } });
 
 function review() {
-  const c = colleges.find((x) => x.id === v('college_id'));
+  const c = v('college_id') === OTHER ? { name: v('college_other') } : colleges.find((x) => x.id === v('college_id'));
   const co = cohorts.find((x) => x.id === v('cohort_id'));
   const rows = [['Cohort', co?.name], ['College', c?.name], ['Name', v('name')], ['Student ID', v('student_id').toUpperCase()], ['Mobile', '+91 ' + v('phone')], ['Email', v('email').toLowerCase()],
     ['Year · branch', `${v('year')} · ${branch()}`], ['GitHub', v('github')], ['Skills', RATINGS.map(([k, l]) => `${l.split(' (')[0]} ${rating(k)}`).join(', ')]];
@@ -125,7 +133,7 @@ form.addEventListener('submit', async (e) => {
   for (const s of [1, 2, 3]) if (!validate(s)) { if (s !== step) go(s); validate(s); return; }
   const btn = $('#submitBtn'), errBox = $('#submitErr');
   const data = {
-    cohort_id: v('cohort_id'), college_id: v('college_id'), name: v('name'), student_id: v('student_id'), email: v('email'), phone: v('phone'), year: v('year'), branch: branch(),
+    cohort_id: v('cohort_id'), college_id: v('college_id'), college_other: v('college_id') === OTHER ? v('college_other') : '', name: v('name'), student_id: v('student_id'), email: v('email'), phone: v('phone'), year: v('year'), branch: branch(),
     github: v('github'), knows: v('knows'), consent_share_phone: form.consent_share_phone.checked, consent_startups: form.consent_startups.checked,
     consent_data: form.consent_data.checked,
     captcha: TURNSTILE_SITE_KEY && window.turnstile && typeof widget === 'string' && widget !== 'loading' ? window.turnstile.getResponse(widget) : '',

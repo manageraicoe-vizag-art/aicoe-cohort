@@ -52,7 +52,7 @@ serve(async (req, b) => {
       throw new UserError(`This email is already registered for ${c.name}. We've emailed its reference to that address (at most once every 15 minutes).`);
     }
     if (error.code === "23505" && error.message.includes("students_sid_uq")) {
-      throw new UserError(`This student ID is already registered at ${col.name} for ${c.name}. If that's wrong, email ${s.contact}.`);
+      throw new UserError(`This student ID is already registered at ${st.college_other ?? col.name} for ${c.name}. If that's wrong, email ${s.contact}.`);
     }
     if (error.code === "23514") throw new UserError("Some details are not valid. Please check the form.");
     throw error;

@@ -10,7 +10,7 @@ export const KEY_RE = /^sk-[A-Za-z0-9_\-]{20,}$/;
 export const KEY_CHECK_MODEL = "text-embedding-3-small";
 /** Seconds between two checks of the same team's repository or key. */
 export const RECHECK_SECONDS = 15;
-export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 1024 * 1024; // the page shrinks screenshots to under 400 KB (shrinkImage in web/js/setup.js)
 
 export type RepoStatus = "ok" | "missing_members" | "no_access" | "not_found" | "error";
 export type KeyStatus = "ok" | "no_credit" | "invalid" | "model_blocked" | "rate_limited" | "error";

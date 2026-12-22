@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Buildyard 2027 (AI Builders, January 2027): poster</title>
+<!--
+  The registration poster, in two formats from one file (posters/README.md has the commands that export them):
+    poster.html?f=a4    A4 portrait, for print (PDF) and notice boards
+    poster.html?f=post  1080 x 1350, for WhatsApp groups and Instagram
+  Same look as the website: warm paper, heavy black type, orange accent, square corners.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root { --bg: #F3EFE7; --panel: #FBF9F5; --ink: #121212; --muted: #4A4640; --line: #C9C1B4; --accent: #FF5A1F;
+  --display: 'Bricolage Grotesque', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace; }
+* { box-sizing: border-box; margin: 0; }
+html, body { background: var(--bg); color: var(--ink); font-family: var(--display); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@page { size: A4; margin: 0; }
+img { display: block; }
+
+.poster { position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); }
+.top { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid var(--ink); }
+.top img { height: 100%; width: auto; }
+.top .coe { border-left: 2px solid var(--ink); line-height: 1.1; }
+.top .coe b { display: block; font-weight: 800; }
+.top .coe span { font-family: var(--mono); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+/* the event's name: a black badge */
+.top .event { margin-left: auto; align-self: center; }
+.event { display: inline-flex; align-items: baseline; background: var(--ink); color: var(--bg); font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; line-height: 1; }
+.event i { font-style: normal; color: var(--accent); }
+.eyebrow { font-family: var(--mono); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #B8400F; }
+h1 { font-weight: 800; text-transform: uppercase; letter-spacing: -.035em; line-height: .9; }
+h1 i { font-style: normal; color: var(--accent); }
+.lead { color: #24211D; }
+.lead b { font-weight: 800; }
+
+/* the picture: what the team's app does */
+.app { background: var(--ink); color: #F3EFE7; display: flex; flex-direction: column; }
+.app .bar { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #3A3631; font-family: var(--mono); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #B5AEA3; }
+.app .bar i { display: inline-block; background: var(--accent); }
+.app .q { align-self: flex-end; background: #2A2723; }
+.app .a { border-left: 4px solid var(--accent); }
+.app .a b { color: #fff; }
+.app .src { display: flex; flex-wrap: wrap; }
+.app .src span { font-family: var(--mono); font-weight: 700; background: var(--accent); color: var(--ink); }
+.app .note { font-family: var(--mono); color: #8E877C; }
+
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 2px solid var(--ink); background: var(--ink); gap: 2px; }
+.facts div { background: var(--panel); }
+.facts b { display: block; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.facts span { display: block; color: var(--muted); line-height: 1.25; }
+.facts .hot { background: var(--accent); }
+.facts .hot span { color: var(--ink); }
+
+.weeks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.weeks div { border-top: 4px solid var(--ink); }
+.weeks b { display: block; font-weight: 800; text-transform: uppercase; }
+.weeks em { font-style: normal; font-family: var(--mono); font-weight: 700; color: #B8400F; text-transform: uppercase; letter-spacing: .06em; }
+.weeks span { display: block; color: #24211D; line-height: 1.3; }
+
+.win { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border: 2px solid var(--ink); }
+.win > div:first-child { border-right: 2px solid var(--ink); }
+.win b { display: block; font-weight: 800; }
+.win span { display: block; line-height: 1.3; color: #24211D; }
+.win .top25 { background: var(--panel); }
+
+.cta { background: var(--accent); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.cta .by { font-family: var(--mono); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.cta h2 { font-weight: 800; text-transform: uppercase; letter-spacing: -.03em; line-height: .95; }
+.cta .url { font-weight: 800; border-top: 2px solid var(--ink); display: inline-block; }
+.cta .how { line-height: 1.3; }
+.qr { background: #fff; border: 3px solid var(--ink); }
+.qr img { width: 100%; height: auto; }
+.qr p { font-family: var(--mono); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; text-align: center; }
+
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 2px solid var(--ink); }
+.logos { display: flex; align-items: center; }
+.logos img { width: auto; }
+.logos img.on-black { background: #000; }
+.foot .label { font-family: var(--mono); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.foot .contact { text-align: right; color: var(--muted); line-height: 1.3; }
+.foot .contact b { color: var(--ink); font-weight: 600; }
+
+/* ---------------------------------------------------------------- A4: 210 x 297 mm (794 x 1123 px) */
+.a4 { width: 210mm; height: 297mm; padding: 11mm 12mm 9mm; }
+.a4 .top { height: 15mm; padding-bottom: 3mm; }
+.a4 .top .coe { padding-left: 12px; font-size: 15px; }
+.a4 .top .coe span { font-size: 9px; }
+.a4 .hero { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 7mm; margin-top: 5mm; align-items: stretch; }
+.a4 .event { font-size: 24px; padding: 7px 11px 6px; gap: 7px; }
+.a4 .eyebrow { font-size: 11px; margin-bottom: 4mm; }
+.a4 h1 { font-size: 60px; }
+.a4 .lead { font-size: 14.5px; line-height: 1.45; margin-top: 5mm; }
+.a4 .app { padding: 0 0 12px; font-size: 13px; }
+.a4 .app .bar { font-size: 8.5px; padding: 8px 12px; }
+.a4 .app .bar i { width: 8px; height: 8px; margin-right: 6px; }
+.a4 .app .q { margin: 14px 12px 10px 28px; padding: 9px 11px; line-height: 1.35; }
+.a4 .app .a { margin: 0 12px; padding: 2px 0 2px 10px; line-height: 1.4; }
+.a4 .app .src { gap: 5px; margin: 9px 12px 0 26px; }
+.a4 .app .src span { font-size: 9.5px; padding: 3px 6px; }
+.a4 .app .q2 { margin-top: 12px; }
+.a4 .app .note { font-size: 8.5px; margin: auto 12px 0; padding-top: 10px; }
+.a4 .facts { margin-top: 5mm; }
+.a4 .facts div { padding: 10px 11px; }
+.a4 .facts b { font-size: 25px; margin-bottom: 5px; }
+.a4 .facts span { font-size: 11px; }
+.a4 .weeks { gap: 5mm; margin-top: 5mm; }
+.a4 .weeks div { padding-top: 7px; }
+.a4 .weeks b { font-size: 17px; }
+.a4 .weeks em { font-size: 9.5px; margin-left: 6px; }
+.a4 .weeks span { font-size: 12px; margin-top: 3px; }
+.a4 .win { margin-top: 5mm; }
+.a4 .win > div { padding: 10px 12px; }
+.a4 .win b { font-size: 15px; margin-bottom: 3px; }
+.a4 .win span { font-size: 12px; }
+.a4 .cta { margin-top: auto; padding: 5.5mm 9mm; gap: 8mm; }
+.a4 .cta .by { font-size: 11px; margin-bottom: 3mm; }
+.a4 .cta h2 { font-size: 36px; }
+.a4 .cta .url { font-size: 17px; line-height: 1.2; margin-top: 3.5mm; padding-top: 3mm; }
+.a4 .cta .how { font-size: 12.5px; margin-top: 3mm; }
+.a4 .qr { width: 41mm; padding: 3mm 3mm 2mm; }
+.a4 .qr p { font-size: 9px; margin-top: 2mm; }
+.a4 .foot { margin-top: 4mm; padding-top: 4mm; }
+.a4 .logos { gap: 14px; }
+.a4 .logos img { height: 34px; }
+.a4 .logos img.on-black { height: 34px; padding: 3px 5px; }
+.a4 .foot .label { font-size: 9px; margin-right: 4px; }
+.a4 .foot .contact { font-size: 10.5px; }
+
+/* ---------------------------------------------------------------- post: 1080 x 1350 px */
+.post { width: 1080px; height: 1350px; padding: 50px 60px 40px; }
+.post .top { height: 74px; padding-bottom: 16px; }
+.post .top .coe { padding-left: 18px; font-size: 24px; }
+.post .top .coe span { font-size: 14px; }
+.post .hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; margin-top: 30px; align-items: stretch; }
+.post .event { font-size: 32px; padding: 9px 14px 8px; gap: 9px; }
+.post .eyebrow { font-size: 16px; margin-bottom: 14px; }
+.post h1 { font-size: 96px; }
+.post .lead { font-size: 23px; line-height: 1.38; margin-top: 24px; }
+.post .app { padding: 0 0 16px; font-size: 20px; }
+.post .app .bar { font-size: 13px; padding: 12px 16px; }
+.post .app .bar i { width: 11px; height: 11px; margin-right: 8px; }
+.post .app .q { margin: 20px 16px 14px 36px; padding: 12px 14px; line-height: 1.32; }
+.post .app .a { margin: 0 16px; padding: 2px 0 2px 13px; line-height: 1.36; }
+.post .app .src { gap: 7px; margin: 12px 16px 0 33px; }
+.post .app .src span { font-size: 14px; padding: 4px 8px; }
+.post .app .q2 { margin-top: 14px; }
+.post .app .note { font-size: 12px; margin: auto 16px 0; padding-top: 14px; }
+.post .facts { margin-top: 28px; }
+.post .facts div { padding: 14px 16px; }
+.post .facts b { font-size: 38px; margin-bottom: 6px; }
+.post .facts span { font-size: 17px; }
+.post .weeks, .post .win { display: none; }
+.post .prize { margin-top: 22px; margin-bottom: 22px; font-size: 22px; line-height: 1.35; border-left: 6px solid var(--accent); padding-left: 16px; }
+.post .prize b { font-weight: 800; }
+.post .cta { margin-top: auto; padding: 22px 36px; gap: 32px; }
+.post .cta .by { font-size: 17px; margin-bottom: 12px; }
+.post .cta h2 { font-size: 50px; }
+.post .cta .url { font-size: 23px; line-height: 1.2; margin-top: 14px; padding-top: 10px; }
+.post .cta .how { display: none; }
+.post .qr { width: 206px; padding: 12px 12px 8px; }
+.post .qr p { font-size: 13px; margin-top: 8px; }
+.post .foot { margin-top: 22px; padding-top: 18px; }
+.post .logos { gap: 22px; }
+.post .logos img { height: 50px; }
+.post .logos img.on-black { height: 50px; padding: 5px 7px; }
+.post .foot .label { font-size: 14px; }
+.post .foot .contact { font-size: 16px; }
+.a4 .prize { display: none; }
+</style>
+</head>
+<body>
+<main class="poster a4" id="poster">
+  <header class="top">
+    <img src="../web/assets/rtih-logo.png" alt="RTIH Visakhapatnam">
+    <div class="coe"><b>AI Centre of Excellence</b><span>Online cohorts</span></div>
+    <p class="event">AI Buildyard <i>’27</i></p>
+  </header>
+
+  <section class="hero">
+    <div>
+      <p class="eyebrow">AI Builders cohort · January 2027</p>
+      <h1>3 weeks.<br>One live<br>AI app<i>.</i></h1>
+      <p class="lead">Collect your own data, build an AI assistant that answers from it, and put it live for anyone to try. <b>A free online cohort from RTIH Visakhapatnam. Beginners welcome.</b></p>
+    </div>
+    <div class="app" aria-label="An example of the kind of app teams build">
+      <div class="bar"><span><i></i>Your team's app</span><span>Live</span></div>
+      <p class="q">Which scholarships can I apply for with a family income of ₹3 lakh?</p>
+      <p class="a"><b>Three match.</b> Two are for any branch; one is for women in engineering. Each closes in February.</p>
+      <div class="src"><span>Source: row 4</span><span>row 12</span><span>row 31</span></div>
+      <p class="q q2">How many of them pay more than ₹50,000?</p>
+      <p class="a a2"><b>One</b>, the one in row 12.</p>
+      <div class="src src2"><span>Source: row 12</span></div>
+      <p class="note">An example. Your team picks its own data.</p>
+    </div>
+  </section>
+
+  <section class="facts">
+    <div class="hot"><b>Free</b><span>No fee to register</span></div>
+    <div><b>Teams of 4</b><span>Formed by us, from your college, mixed skills</span></div>
+    <div><b>10–31 Jan</b><span>Three weeks, fully online, with a deliverable each week</span></div>
+    <div><b>Sundays</b><span>Live session, 11 am–12 pm, optional and recorded</span></div>
+  </section>
+
+  <section class="weeks">
+    <div><b>Week 1<em>Data</em></b><span>Collect and clean a dataset of your own</span></div>
+    <div><b>Week 2<em>Build</em></b><span>An assistant that answers from it and shows its sources</span></div>
+    <div><b>Week 3<em>Ship</em></b><span>Measure it, improve it and put it live</span></div>
+  </section>
+
+  <section class="win">
+    <div><b>Everyone who completes</b><span>gets a certificate. Your team buys its own AI credit: about ₹300 per person.</span></div>
+    <div class="top25"><b>The top 25% of teams</b><span>present their app at RTIH, Visakhapatnam, earn a Distinction certificate, and are recommended to RTIH startups hiring interns.</span></div>
+  </section>
+
+  <p class="prize"><b>The top 25% of teams present at RTIH, Vizag</b> and are recommended to RTIH startups hiring interns. Your team buys its own AI credit: about ₹300 per person.</p>
+
+  <section class="cta">
+    <div>
+      <p class="by">Registration closes Saturday 3 January 2027</p>
+      <h2>Scan to<br>register</h2>
+      <p class="url">manageraicoe-vizag-art.github.io<br>/aicoe-cohort/cohort.html<br>?c=ai-builders-jan-2027</p>
+      <p class="how">Takes about 3 minutes. Keep your GitHub username handy.</p>
+    </div>
+    <div class="qr"><img src="qr-register.svg" alt="QR code: the cohort page, manageraicoe-vizag-art.github.io/aicoe-cohort/cohort.html?c=ai-builders-jan-2027"><p>Register</p></div>
+  </section>
+
+  <footer class="foot">
+    <div class="logos"><span class="label">Supported by</span>
+      <img src="../web/assets/partners/meity.png" alt="MeitY">
+      <img src="../web/assets/partners/indiaai.png" alt="IndiaAI">
+      <img src="../web/assets/partners/ap-govt.png" alt="Government of Andhra Pradesh">
+      <img src="../web/assets/partners/rtih-aicoe.png" alt="RTIH AI Centre of Excellence">
+      <img class="on-black" src="../web/assets/partners/ap-innovation-society.png" alt="Andhra Pradesh Innovation Society">
+    </div>
+    <p class="contact">Questions<br><b>head.aicoe-vizag@rtih.co.in</b></p>
+  </footer>
+</main>
+<script>
+{
+  const f = new URLSearchParams(location.search).get('f');
+  if (f === 'post') document.getElementById('poster').className = 'poster post';
+}
+</script>
+</body>
+</html>

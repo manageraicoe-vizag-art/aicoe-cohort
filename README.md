@@ -170,7 +170,7 @@ public key sees cohorts that are not drafts and `session_schedule` (published se
    ```sql
    insert into staff (email, name, role) values ('you@rtih.co.in', 'Your Name', 'admin');
    ```
-4. **Authentication > URL configuration**: set Site URL to your website address (e.g. `https://cohort.aicoe-vizag.rtih.co.in`) and add `https://cohort.aicoe-vizag.rtih.co.in/admin.html` and `https://cohort.aicoe-vizag.rtih.co.in/learn.html` to the redirect URLs.
+4. **Authentication > URL configuration**: set Site URL to your website address (`https://manageraicoe-vizag-art.github.io/aicoe-cohort`) and add `https://manageraicoe-vizag-art.github.io/aicoe-cohort/admin.html` and `https://manageraicoe-vizag-art.github.io/aicoe-cohort/learn.html` to the redirect URLs.
 5. **Authentication > Emails**: set up custom SMTP (the same email service as below). Supabase's built-in sender is limited to a few emails an hour, which is not enough for sign-in links.
 6. **Settings > API**: copy the Project URL and the `anon` public key into `web/js/config.js`.
 
@@ -189,9 +189,10 @@ supabase login
 supabase link --project-ref YOUR_PROJECT_REF
 supabase secrets set RESEND_API_KEY=re_xxx MAIL_FROM="RTIH AI CoE <no-reply@rtih.co.in>" \
   MAIL_REPLY_TO=head.aicoe-vizag@rtih.co.in TURNSTILE_SECRET=0x_xxx \
-  SITE_URL=https://cohort.aicoe-vizag.rtih.co.in ALLOWED_ORIGINS=https://cohort.aicoe-vizag.rtih.co.in
+  SITE_URL=https://manageraicoe-vizag-art.github.io/aicoe-cohort ALLOWED_ORIGINS=https://manageraicoe-vizag-art.github.io
 supabase functions deploy
 ```
+`SITE_URL` is the full website address, with `/aicoe-cohort`: email links are built from it. `ALLOWED_ORIGINS` is the origin only, without the path, because browsers send it that way.
 If you skip Turnstile while testing, also set `ALLOW_NO_CAPTCHA=1`; without either, registration is refused. Remove it before going live.
 
 After this, pushes to `main` that change `supabase/functions` redeploy them automatically (add repo secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF`).
@@ -204,16 +205,21 @@ After this, pushes to `main` that change `supabase/functions` redeploy them auto
    username. The team email and the cohort page tell leaders to invite it.
 
 ### 4b. Automatic reminders (optional)
-Set a long random `CRON_SECRET` (`supabase secrets set CRON_SECRET=...`), enable the `pg_cron` and `pg_net`
-extensions (**Database > Extensions**), then in the SQL editor:
+Set a long random `CRON_SECRET` (`supabase secrets set CRON_SECRET=...`), then in the SQL editor keep the same
+value in the vault (so it is not stored in the job's text) and schedule the job:
 ```sql
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+select vault.create_secret('THE_SAME_CRON_SECRET', 'cron_secret', 'x-cron-secret for the reminders function');
 select cron.schedule('session-reminders', '5 * * * *', $$
   select net.http_post(
     url := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/reminders',
-    headers := jsonb_build_object('x-cron-secret', 'THE_SAME_CRON_SECRET', 'Content-Type', 'application/json'),
+    headers := jsonb_build_object('x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret'),
+                                  'Content-Type', 'application/json'),
     body := '{}'::jsonb)
 $$);
 ```
+To check it: `select status_code, content from net._http_response order by id desc limit 5;` shows the last replies.
 Every hour it emails:
 - the reminder for each published live session starting within the next 24 hours that has not had one (a session
   reminded by hand in the admin is not reminded again);
@@ -246,8 +252,8 @@ Locally: `node scoring/run.ts --cohort ai-builders-jan-2027 --week 1 --force --d
 ### 5. Website on GitHub Pages
 1. Push this folder to a GitHub repository.
 2. Repo **Settings > Pages > Source: GitHub Actions**. Every push to `main` that changes `web/` redeploys the site.
-3. Optional custom domain: in Settings > Pages add `cohort.aicoe-vizag.rtih.co.in`, and ask IT for a CNAME record pointing to `manageraicoe-vizag-art.github.io`.
-4. Make the registration QR from the landing page address with the toolkit: `python3 make_qr.py https://cohort.aicoe-vizag.rtih.co.in --out registration_qr`.
+3. The website is `https://manageraicoe-vizag-art.github.io/aicoe-cohort/`. Posters and QR codes link there: see `posters/README.md`.
+4. A custom domain is optional and not in use. If you add one later (Settings > Pages, plus a CNAME record from IT pointing to `manageraicoe-vizag-art.github.io`), GitHub redirects the github.io address to it, so printed QR codes keep working; update `SITE_URL`, `ALLOWED_ORIGINS` and the Supabase URLs at the same time.
 
 ### 6. In the admin
 Sign in at `/admin.html` with your email, then:

@@ -32,7 +32,7 @@ async function signedInEmail(req: Request): Promise<string> {
 function decodeImage(b64: unknown): Uint8Array {
   const s = typeof b64 === "string" ? b64.replace(/^data:[^,]*,/, "") : "";
   if (!s) throw new UserError("Choose the screenshot to upload.");
-  if (s.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 8) throw new UserError("That image is too big. Use a screenshot under 3 MB.");
+  if (s.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 8) throw new UserError("That image is too big. Use a screenshot under 1 MB.");
   try {
     return Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
   } catch {
@@ -148,7 +148,7 @@ serve(async (req, b) => {
     const { open } = checkinWeeks(await getCohort(cohortId));
     if (!open.includes(week)) throw new UserError(open.length ? `You can upload for week ${open.join(", ")} now.` : "Check-ins are not open for this cohort.");
     const bytes = decodeImage(b.image);
-    if (bytes.length > MAX_IMAGE_BYTES) throw new UserError("That image is too big. Use a screenshot under 3 MB.");
+    if (bytes.length > MAX_IMAGE_BYTES) throw new UserError("That image is too big. Use a screenshot under 1 MB.");
     const kind = sniffImage(bytes);
     if (!kind) throw new UserError("Upload a PNG, JPEG or WebP screenshot.");
     const path = checkinPath(team.college_id, team.cohort_id, team.id, week, kind.ext);

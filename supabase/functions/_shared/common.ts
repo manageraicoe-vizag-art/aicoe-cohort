@@ -52,10 +52,14 @@ export async function getCohort(id: string) {
   return data;
 }
 
+/**
+ * The settings row, with site_url always the full website address (the admin setting, else the SITE_URL secret):
+ * every email builds its links from it, and an empty one made them relative links that open nothing.
+ */
 export async function getSettings() {
   const { data, error } = await db.from("settings").select("*").eq("id", 1).single();
   if (error) throw error;
-  return data;
+  return { ...data, site_url: siteUrl(data) || null };
 }
 
 export function siteUrl(settings: { site_url?: string | null }, req?: Request): string {

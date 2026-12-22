@@ -19,3 +19,13 @@ additional_redirect_urls = [
   "http://127.0.0.1:8080/admin.html", "http://localhost:8080/admin.html",
   "http://127.0.0.1:8080/learn.html", "http://localhost:8080/learn.html",
 ]
+
+# Branded sign-in emails (local copies; the live project's templates are pasted into the dashboard,
+# Authentication > Emails > Templates; see README). Made from _shared/html.ts so they match the other emails.
+[auth.email.template.magic_link]
+subject = "RTIH AI CoE: Your sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "RTIH AI CoE: Your sign-in link"
+content_path = "./supabase/templates/confirmation.html"

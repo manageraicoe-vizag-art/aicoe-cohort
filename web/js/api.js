@@ -30,6 +30,17 @@ export async function readPublic(path) {
   return r.json();
 }
 
+/**
+ * A message fit to show for a Supabase sign-in link error. Two different limits: one person asking again within a
+ * minute, and the whole site's hourly limit on sign-in emails (Authentication > Rate Limits in Supabase).
+ */
+export function linkError(error) {
+  const m = error?.message ?? '';
+  if (/security purposes|after \d+ seconds?/i.test(m)) return 'A link was sent a moment ago. Please wait a minute before asking for another.';
+  if (error?.status === 429 || /rate limit/i.test(m)) return 'Too many sign-in emails are being sent right now. Please try again in a few minutes. If a sign-in link already reached your inbox, use that one.';
+  return m || 'Could not send the link. Please try again.';
+}
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function fileToBase64(f) {

@@ -144,7 +144,11 @@ form.addEventListener('submit', async (e) => {
     const r = await callFn('register', data);
     form.hidden = true; $('.steps').hidden = true;
     $('#refNo').textContent = r.reference;
-    $('#doneText').textContent = `Your place in ${r.cohort} is confirmed and we've emailed the details to ${data.email.toLowerCase()}. After registration closes we form teams of four and email you your team. Your team then buys its AI credit together (about ₹300 each on average).`;
+    const mail = data.email.toLowerCase();
+    $('#doneText').textContent = (r.emailed === false
+      ? `Your place in ${r.cohort} is confirmed. We couldn't send the confirmation email to ${mail} just now, so please note your reference number; we'll send the email again soon.`
+      : `Your place in ${r.cohort} is confirmed and we've emailed the details to ${mail}.`) +
+      ' After registration closes we form teams of four and email you your team. Your team then buys its AI credit together (about ₹300 each on average).';
     $('#done').hidden = false; $('#done').focus();
   } catch (err) {
     errBox.textContent = err.message; errBox.hidden = false;

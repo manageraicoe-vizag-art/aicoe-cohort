@@ -1,7 +1,7 @@
 // login.html: a registered student asks for a sign-in link (Supabase Auth, no password). The link brings them
 // back to learn.html, signed in, for the cohort in ?c= if there was one.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { configured, NOT_CONFIGURED } from './api.js';
+import { configured, linkError, NOT_CONFIGURED } from './api.js';
 import { storedSession } from './account.js';
 
 const $ = (s) => document.querySelector(s);
@@ -31,11 +31,7 @@ async function sendLink(email) {
     email,
     options: { emailRedirectTo: new URL(learnUrl, location.href).href },
   });
-  if (!error) return;
-  if (error.status === 429 || /rate|seconds|security purposes/i.test(error.message)) {
-    throw new Error('A link was sent a moment ago. Please wait a minute before asking for another.');
-  }
-  throw new Error(error.message || 'Could not send the link. Please try again.');
+  if (error) throw new Error(linkError(error));
 }
 
 let email = '';

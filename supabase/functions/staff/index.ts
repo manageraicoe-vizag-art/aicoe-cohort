@@ -2,7 +2,7 @@
 // server, the change is written to the audit log, and the right email goes out.
 import { audit, db, getCohort, getSettings, safeText, serve, str, UserError } from "../_shared/common.ts";
 import { checkRepo, recheckKey, submitKey } from "../_shared/checks.ts";
-import { emails, sendBatch, sendEmail } from "../_shared/email.ts";
+import { deliver, emails, emailService, sendBatch, sendEmail } from "../_shared/email.ts";
 import { notifyLeaderChanged, notifySelected, notifyWithdrawn, remindCheckins, remindSetup, sendFeedback } from "../_shared/notify.ts";
 import { DELIVERY, override, panelMarks, parseDeliverables, scoringSettings } from "../_shared/scoring.ts";
 import { matchAttendance, missingSessions, weeklySessions } from "../_shared/sessions.ts";
@@ -52,7 +52,7 @@ async function session(id: string) {
 async function participants(cohort: string) {
   const out: any[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from("students").select("id, name, email, github, college_id, status")
+    const { data, error } = await db.from("students").select("id, reference, name, email, github, college_id, status")
       .eq("cohort_id", cohort).neq("status", "withdrawn").order("created_at").range(from, from + 999);
     if (error) throw error;
     out.push(...(data ?? []));
@@ -116,6 +116,39 @@ serve(async (req, b) => {
     const status = await sendEmail("resend_welcome", st.email, m.subject, m.text, { student_id: st.id, college_id: st.college_id, cohort_id: c.id });
     await audit(me.email, "email_resent", st.reference);
     return { email: status };
+  }
+
+  // The welcome email to every registered student of the cohort (and college) who never got one: the email
+  // service wasn't set up yet, or it failed or reached its daily limit when they registered.
+  if (a === "resend_welcome_missing") {
+    const c = await getCohort(str(b.cohort_id, 40));
+    const college = me.role === "admin" ? str(b.college_id, 40) : me.college_id!;
+    const got = new Set<string>();
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db.from("email_log").select("student_id").eq("cohort_id", c.id).eq("status", "sent")
+        .in("kind", ["registered", "registered_again", "resend_welcome"]).not("student_id", "is", null).range(from, from + 999);
+      if (error) throw error;
+      for (const l of data ?? []) got.add(l.student_id);
+      if ((data ?? []).length < 1000) break;
+    }
+    const people = (await participants(c.id)).filter((st) => (!college || st.college_id === college) && !got.has(st.id));
+    if (!people.length) return { students: 0, emails_sent: 0, emails_failed: 0 };
+    const { data: cols } = await db.from("colleges").select("*");
+    const colOf = new Map((cols ?? []).map((x) => [x.id, x]));
+    const res = await sendBatch(people.map((st) => {
+      const m = emails.welcome(st, colOf.get(st.college_id) ?? { id: st.college_id, name: "your college" }, c, s);
+      return { kind: "resend_welcome", to: st.email, subject: m.subject, text: m.text, who: { student_id: st.id, college_id: st.college_id, cohort_id: c.id } };
+    }));
+    const r = { students: people.length, emails_sent: res.filter((x) => x === "sent").length, emails_failed: res.filter((x) => x !== "sent").length };
+    await audit(me.email, "welcome_emails_resent", `${c.id}/${college || "all"}`, r);
+    return r;
+  }
+
+  // A test email to the signed-in staff member: shows whether email works and, if not, why.
+  if (a === "test_email") {
+    const [r] = await deliver([{ kind: "test", to: me.email, subject: "RTIH AI CoE: test email",
+      text: `This is a test email from the cohort admin page, sent ${new Date().toISOString()}.\n\nIf you can read this, email is working.` }]);
+    return { service: emailService(), status: r.status, error: r.error };
   }
 
   // ------------------------------------------------ teams (admins), per cohort and college

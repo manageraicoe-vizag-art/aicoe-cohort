@@ -171,13 +171,16 @@ public key sees cohorts that are not drafts and `session_schedule` (published se
    insert into staff (email, name, role) values ('you@rtih.co.in', 'Your Name', 'admin');
    ```
 4. **Authentication > URL configuration**: set Site URL to your website address (`https://manageraicoe-vizag-art.github.io/aicoe-cohort`) and add `https://manageraicoe-vizag-art.github.io/aicoe-cohort/admin.html` and `https://manageraicoe-vizag-art.github.io/aicoe-cohort/learn.html` to the redirect URLs.
-5. **Authentication > Emails**: set up custom SMTP (the same email service as below). Supabase's built-in sender is limited to a few emails an hour, which is not enough for sign-in links.
+5. **Authentication > Emails > SMTP Settings**: turn on custom SMTP with one of the Google accounts from step 2 (host `smtp.gmail.com`, port `465`, the account's email as username and sender, its app password, sender name `RTIH AI CoE`). Then **Authentication > Rate Limits**: raise "Rate limit for sending emails" to about 500 an hour. Supabase's built-in sender allows only a few emails an hour for the whole site, which shows up as "email rate limit exceeded" on the sign-in pages.
 6. **Settings > API**: copy the Project URL and the `anon` public key into `web/js/config.js`.
 
-### 2. Email service (Resend)
-1. Create an account at resend.com, add the domain `rtih.co.in` (or a subdomain such as `mail.rtih.co.in`) and ask your IT team to add the DNS records it shows. Mail sent without them lands in spam.
-2. Create an API key.
-3. Free plan limits are about 100 emails a day; take the smallest paid plan for registration week and team-announcement day.
+### 2. Email (Google Workspace, free)
+`rtih.co.in` mail is on Google Workspace, and its SPF and DKIM records already let Google send for it, so the site sends through RTIH's own Google accounts over SMTP. Each account can send about 2,000 emails a day (its own everyday email counts too). The site uses the first account and moves to the second when the first reaches its daily limit or can't sign in.
+1. For each sending account (for example the head and manager accounts): sign in, turn on 2-Step Verification, then create an **app password** at myaccount.google.com/apppasswords (name it "cohort site"). If the page isn't there, a Workspace admin must allow 2-Step Verification for the account.
+2. Keep the app passwords for step 4. Students see the sending account's address as the sender, with the name "RTIH AI CoE"; replies go to `MAIL_REPLY_TO`.
+3. To check it after step 4: admin page, **Emails > Send me a test email**. If students registered before email worked, **Resend welcome emails that didn't go out** sends each of them the welcome once.
+
+Resend (resend.com) also works instead: set `RESEND_API_KEY` and `MAIL_FROM` and leave `SMTP_HOST` unset. Its free plan allows only 100 emails a day.
 
 ### 3. Robot check (Cloudflare Turnstile, free)
 Create a Turnstile widget for your website's domain. Put the **site key** in `web/js/config.js` and keep the **secret key** for the next step.
@@ -187,7 +190,9 @@ Install the Supabase CLI, then from this folder:
 ```bash
 supabase login
 supabase link --project-ref YOUR_PROJECT_REF
-supabase secrets set RESEND_API_KEY=re_xxx MAIL_FROM="RTIH AI CoE <no-reply@rtih.co.in>" \
+supabase secrets set SMTP_HOST=smtp.gmail.com SMTP_PORT=465 \
+  SMTP_USER=head.aicoe-vizag@rtih.co.in SMTP_PASS="app password 1" \
+  SMTP_USER_2=second-account@rtih.co.in SMTP_PASS_2="app password 2" \
   MAIL_REPLY_TO=head.aicoe-vizag@rtih.co.in TURNSTILE_SECRET=0x_xxx \
   SITE_URL=https://manageraicoe-vizag-art.github.io/aicoe-cohort ALLOWED_ORIGINS=https://manageraicoe-vizag-art.github.io
 supabase functions deploy

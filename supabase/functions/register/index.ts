@@ -59,7 +59,9 @@ serve(async (req, b) => {
   }
 
   const m = emails.welcome(row, col, c, s);
-  await sendEmail("registered", st.email, m.subject, m.text, { student_id: row.id, college_id: col.id, cohort_id: c.id });
+  const sent = await sendEmail("registered", st.email, m.subject, m.text, { student_id: row.id, college_id: col.id, cohort_id: c.id });
 
-  return { reference: row.reference, cohort: c.name };
+  // The place is theirs either way. If the email didn't go out, the page says so and shows the reference; staff
+  // can send it again from the admin page (Emails > Resend welcome emails that didn't go out).
+  return { reference: row.reference, cohort: c.name, emailed: sent === "sent" };
 });

@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { callFn, configured, esc, NOT_CONFIGURED } from './api.js';
+import { callFn, configured, esc, linkError, NOT_CONFIGURED } from './api.js';
 import { KEY_ROLE, makeTeams, pickNames, refreshTeam } from './teams.js';
 import { fmtRange, phase, PHASE_LABEL } from './cohorts.js';
 import { attendanceBySession, attendanceCsv, istLabel } from './schedule.js';
@@ -75,7 +75,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('#loginEmail').value.trim().toLowerCase();
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-  $('#loginMsg').textContent = error ? error.message : `Check ${email} for a sign-in link. You can close this tab.`;
+  $('#loginMsg').textContent = error ? linkError(error) : `Check ${email} for a sign-in link. You can close this tab.`;
 });
 $('#signOut').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
@@ -483,6 +483,23 @@ async function renderEmails() {
     (data ?? []).map((m) => `<tr><td>${fmtDate(m.created_at)}</td><td>${esc(m.to_email)}</td><td>${esc(m.kind)}</td>
       <td><span class="badge ${m.status === 'sent' ? 'confirmed' : m.status === 'failed' ? 'rejected' : 'registered'}">${esc(m.status)}</span>${m.error ? `<br><span class="hint">${esc(m.error)}</span>` : ''}</td></tr>`).join('') + '</tbody>';
 }
+
+$('#testEmail').addEventListener('click', (e) => run(e.target, async () => {
+  const r = await staffCall({ action: 'test_email' });
+  const via = { smtp: 'Google Workspace (SMTP)', resend: 'Resend' }[r.service] ?? 'no email service';
+  if (r.status === 'sent') toast(`Test email sent to ${state.me.email} through ${via}. Check your inbox and spam folder.`);
+  else await dialog('Test email not sent', `<p>Sending through ${esc(via)}: <strong>${esc(r.status)}</strong></p><p class="hint">${esc(r.error ?? '')}</p>`, [{ label: 'Close', value: null }]);
+  renderEmails();
+}));
+$('#resendWelcome').addEventListener('click', async (e) => {
+  const where = state.college ? esc(collegeName(state.college)) : 'every college';
+  if (!(await confirmAction('Resend welcome emails', `Email the welcome (with their reference and sign-in details) to every registered student in ${esc(cohort()?.name ?? 'this cohort')}, ${where}, who never received it?`, 'Send'))) return;
+  run(e.target, async () => {
+    const r = await staffCall({ action: 'resend_welcome_missing', cohort_id: state.cohort, college_id: state.college });
+    toast(r.students ? `${r.emails_sent} of ${r.students} welcome emails sent${r.emails_failed ? `, ${r.emails_failed} failed (see the list)` : ''}` : 'Every registered student already has the welcome email.');
+    renderEmails();
+  });
+});
 
 // ------------------------------------------------------------ settings
 function renderSettings() {

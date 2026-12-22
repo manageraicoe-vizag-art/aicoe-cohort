@@ -163,7 +163,9 @@ footer.site a { color: inherit; }
 /* the logos are drawn for a light background, so their cards stay light in the dark theme */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .partners li { background: #F3EFE7; } }
 @media (max-width: 980px) { .partners ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .partners ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .partners li { height: 96px; padding: 14px; } .partners li:last-child:nth-child(odd) { grid-column: span 2; } }
+/* the square APIS logo has small lettering: its card has less padding so the logo shows larger */
+.partners li.zoom { padding: 8px; }
+@media (max-width: 760px) { .partners ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .partners li { height: 96px; padding: 14px; } .partners li:last-child:nth-child(odd) { grid-column: span 2; } .partners li.zoom { padding: 6px; } }
 [hidden] { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 

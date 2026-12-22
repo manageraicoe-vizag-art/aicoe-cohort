@@ -1,9 +1,11 @@
 // Sending email. With SMTP_HOST set, through SMTP: RTIH's Google Workspace accounts (smtp.gmail.com, free, about
 // 2,000 emails a day each; see README "Email"). Otherwise through Resend's API when RESEND_API_KEY is set. With
-// neither, nothing is sent and each email is logged as skipped. The text of each email is in templates.ts.
+// neither, nothing is sent and each email is logged as skipped. The text of each email is in templates.ts; each is
+// sent with an HTML version built from that text (html.ts), and the text as the fallback.
 // @deno-types="npm:@types/nodemailer@6"
 import nodemailer from "npm:nodemailer@6";
 import { db } from "./common.ts";
+import { emailHtml } from "./html.ts";
 import { type Result, sendAll, smtpConfig } from "./mailer.ts";
 
 type Who = { student_id?: string | null; team_id?: string | null; college_id?: string | null; cohort_id?: string | null };
@@ -11,6 +13,7 @@ type Item = { kind: string; to: string; subject: string; text: string; who?: Who
 
 const env = (k: string) => Deno.env.get(k) || undefined; // a secret set to "" counts as not set
 const NAME = () => env("MAIL_FROM_NAME") ?? "RTIH AI CoE";
+const html = (m: Item) => emailHtml(m.subject, m.text, env("SITE_URL"));
 
 /** Which service sends email now, for the admin page. */
 export const emailService = (): "smtp" | "resend" | null => (smtpConfig(env) ? "smtp" : env("RESEND_API_KEY") ? "resend" : null);
@@ -35,7 +38,7 @@ async function viaSmtp(items: Item[]): Promise<Result[]> {
   };
   try {
     return await sendAll(items, async (m, a) => {
-      await transport(a).sendMail({ from: { name: NAME(), address: cfg.accounts[a].user }, to: m.to, replyTo, subject: m.subject, text: m.text });
+      await transport(a).sendMail({ from: { name: NAME(), address: cfg.accounts[a].user }, to: m.to, replyTo, subject: m.subject, text: m.text, html: html(m) });
     }, { accounts: cfg.accounts.length, workers: pool ? 3 : 1 });
   } finally {
     for (const t of transports) t?.close();
@@ -52,7 +55,7 @@ async function viaResend(items: Item[], key: string): Promise<Result[]> {
     let r: Result;
     try {
       const one = chunk.length === 1;
-      const body = chunk.map((m) => ({ from, to: [m.to], subject: m.subject, text: m.text, reply_to }));
+      const body = chunk.map((m) => ({ from, to: [m.to], subject: m.subject, text: m.text, html: html(m), reply_to }));
       const res = await fetch(`https://api.resend.com/emails${one ? "" : "/batch"}`, {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },

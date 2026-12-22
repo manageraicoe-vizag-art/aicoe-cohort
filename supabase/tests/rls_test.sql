@@ -28,6 +28,9 @@ select 'coord audit' t, count(*) from audit_log;
 -- 3. admin sees everything; a stranger sees nothing
 set request.jwt.claims = '{"email":"admin@rtih.test"}';
 select 'admin students' t, count(*) from students;
+-- every column the admin page asks for (STUDENT_COLS in web/js/admin.js) must be readable
+select 'admin student columns' t, count(*) from (select id, reference, cohort_id, college_id, college_other, name, student_id, email, phone, year, branch,
+  github, coding, data, ui, writing, presenting, github_comfort, knows, consent_share_phone, consent_startups, status, team_id, team_role, created_at from students) x;
 select 'admin colleges incl hidden' t, count(*) from colleges;
 set request.jwt.claims = '{"email":"stranger@x.test"}';
 select 'stranger students' t, count(*) from students;

@@ -1,5 +1,5 @@
 // cohort.html?c=<cohort id>: one cohort's page, filled from the database.
-import { readPublic, configured, esc, NOT_CONFIGURED } from './api.js';
+import { countView, readPublic, configured, esc, NOT_CONFIGURED } from './api.js';
 import { countdownTarget, fmtDay, phase, remaining, weeks } from './cohorts.js';
 import { istLabel } from './schedule.js';
 
@@ -92,7 +92,7 @@ function startTimer(c) {
 try {
   const c = await load();
   if (!c || c.status === 'draft') { $('#page').hidden = true; $('#notFound').hidden = false; }
-  else render(c);
+  else { render(c); countView(`cohort:${c.id}`); }
 } catch (e) {
   $('#page').hidden = true;
   $('#notFound').textContent = e.message;

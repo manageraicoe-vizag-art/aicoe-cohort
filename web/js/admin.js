@@ -130,7 +130,7 @@ async function loadAll() {
     for (const r of [cohorts, cols, teams, sessions, checkins, teamJudging, memberJudging]) if (r.error) throw r.error;
     state.teamWeeks = teamWeeks; state.memberWeeks = memberWeeks; state.teamJudging = teamJudging.data ?? []; state.memberJudging = memberJudging.data ?? [];
     state.checkins = checkins.data ?? [];
-    state.cohorts = cohorts.data ?? []; state.colleges = cols.data ?? []; state.students = studs; state.teams = teams.data ?? [];
+    state.cohorts = cohorts.data ?? []; state.colleges = (cols.data ?? []).sort((a, b) => (a.id === 'other') - (b.id === 'other')); // "Other" last, the rest by name state.students = studs; state.teams = teams.data ?? [];
     state.settings = settings.data; state.sessions = sessions.data ?? []; state.attendance = attendance;
   } catch (e) { toast(e.message); }
   if (!cohort()) state.cohort = (state.cohorts.find((c) => ['registering', 'starting', 'running'].includes(phase(c))) ?? state.cohorts[0])?.id ?? '';

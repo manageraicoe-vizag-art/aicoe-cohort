@@ -10,6 +10,7 @@ create table public.page_views (
   primary key (page, day, visitor)
 );
 alter table public.page_views enable row level security;
+revoke all on public.page_views from anon, authenticated;
 
 create function public.count_view(p_page text, p_visitor uuid) returns void
 language sql security definer set search_path = public as $$

@@ -31,6 +31,19 @@ export async function readPublic(path) {
 }
 
 /**
+ * Count a view of a public page (see the page_views migration): a random id this browser keeps, nothing about the
+ * person. Never throws and never holds the page up.
+ */
+export function countView(page) {
+  try {
+    let visitor = localStorage.getItem('rtih-visitor');
+    if (!/^[0-9a-f-]{36}$/.test(visitor ?? '')) { visitor = crypto.randomUUID(); localStorage.setItem('rtih-visitor', visitor); }
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/count_view`, { method: 'POST', headers: headers(), keepalive: true,
+      body: JSON.stringify({ p_page: page, p_visitor: visitor }) }).catch(() => {});
+  } catch { /* private mode or an old browser: no count */ }
+}
+
+/**
  * A message fit to show for a Supabase sign-in link error. Two different limits: one person asking again within a
  * minute, and the whole site's hourly limit on sign-in emails (Authentication > Rate Limits in Supabase).
  */

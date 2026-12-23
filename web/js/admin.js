@@ -190,12 +190,30 @@ function renderOverview() {
   const avg = held.length && ids.size
     ? Math.round(100 * state.attendance.filter((a) => ids.has(a.student_id) && held.some((h) => h.id === a.session_id)).length / (held.length * ids.size)) : null;
   $('#stats').innerHTML = [['Registered', sum('registered')], ['In a team', sum('inTeam')], ['Teams possible', sum('teams')], ['Withdrawn', sum('withdrawn')],
-    ['Teams ready for week 1', sum('published') ? `${sum('ready')} / ${sum('published')}` : '–'], ['Live sessions held', held.length], ['Average attendance', avg === null ? '–' : `${avg}%`]]
-    .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('') +
+    ['Teams ready for week 1', sum('published') ? `${sum('ready')} / ${sum('published')}` : '–'], ['Live sessions held', held.length], ['Average attendance', avg === null ? '–' : `${avg}%`],
+    ['Cohort page views', '…', 'pvViews'], ['People who viewed it', '…', 'pvPeople']]
+    .map(([l, v, id]) => `<div class="stat"${id ? ` id="${id}"` : ''}><b>${v}</b><span>${l}</span></div>`).join('') +
     (c ? `<p class="hint full" style="grid-column:1/-1">${esc(c.name)} · ${esc(PHASE_LABEL[phase(c)] ?? c.status)} · ${esc(fmtRange(c.starts_on, c.ends_on))}</p>` : '<p class="hint">Add a cohort under Cohorts to start.</p>');
   $('#overviewTable').innerHTML = `<thead><tr><th>College</th><th class="num">Registered</th><th class="num">No GitHub</th><th class="num">In a team</th><th class="num">Teams of ${cohort()?.team_size ?? 4}</th><th class="num">Ready for week 1</th><th class="num">Withdrawn</th></tr></thead><tbody>` +
     rows.map((r) => `<tr><td>${esc(r.c.name)}${r.c.active ? '' : ' <span class="badge">inactive</span>'}</td><td class="num">${r.registered}</td><td class="num">${r.noGithub}</td><td class="num">${r.inTeam}</td><td class="num">${r.teams}</td>
       <td class="num">${r.published ? `${r.ready} / ${r.published}` : '<span class="hint">no teams</span>'}</td><td class="num">${r.withdrawn}</td></tr>`).join('') + '</tbody>';
+  loadViews();
+}
+
+// Views of the public cohort page (cohort.html counts them; see the page_views migration).
+async function loadViews() {
+  const id = state.cohort;
+  const set = (el, label, value, today) => {
+    const box = document.getElementById(el);
+    if (!box) return;
+    box.querySelector('b').textContent = value;
+    box.querySelector('span').textContent = today === undefined ? label : `${label} · ${today} today`;
+  };
+  const { data, error } = id ? await sb.rpc('page_view_stats', { p_page: `cohort:${id}` }) : { data: null };
+  if (id !== state.cohort) return;
+  if (error || !data) { set('pvViews', 'Cohort page views', '–'); set('pvPeople', 'People who viewed it', '–'); return; }
+  set('pvViews', 'Cohort page views', data.views, data.today_views);
+  set('pvPeople', 'People who viewed it', data.visitors, data.today_visitors);
 }
 
 // ------------------------------------------------------------ students

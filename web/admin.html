@@ -66,6 +66,7 @@
 
     <div data-tab="teams" hidden>
       <div id="teamsNeedCollege" class="note">Choose one college at the top: teams are formed within a college, because each college's OpenAI credit is separate.</div>
+      <div id="teamsNeedGroup" class="note" hidden><p id="teamsNeedGroupText" style="margin-top:0"></p><button type="button" class="small" id="goGroup">Go to Colleges</button></div>
       <div id="teamsPanel" hidden>
         <div class="row" style="margin-bottom:10px">
           <span id="teamsInfo" class="hint"></span>
@@ -127,6 +128,16 @@
     </div>
 
     <div data-tab="colleges" hidden>
+      <section id="otherBox" style="margin-bottom:28px" hidden>
+        <h3 style="margin-top:0">Typed under Other</h3>
+        <p class="hint">Students whose college wasn't on the list typed its name. Tick the names that are the same college, then move those students to a college on the list or add a new one. A new college also appears on the registration page.</p>
+        <div class="tablebox"><table id="otherTable"></table></div>
+        <form id="groupForm" class="card grid" style="margin-top:14px">
+          <label class="f">Move ticked students to <select id="groupTo"></select></label>
+          <label class="f" id="groupNameWrap">College name <small>As it should appear on the list</small><input type="text" id="groupName" maxlength="120" autocomplete="off"></label>
+          <div class="full row"><button type="submit" id="groupBtn" disabled>Move students</button> <span class="hint" id="groupNote" role="status"></span></div>
+        </form>
+      </section>
       <div class="row" style="margin-bottom:12px"><button id="addCollege">Add college</button></div>
       <div class="tablebox"><table id="collegeTable"></table></div>
     </div>

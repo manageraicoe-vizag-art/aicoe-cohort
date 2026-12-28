@@ -5,6 +5,7 @@ import { KEY_ROLE, makeTeams, pickNames, refreshTeam } from './teams.js';
 import { fmtRange, phase, PHASE_LABEL } from './cohorts.js';
 import { attendanceBySession, attendanceCsv, istLabel } from './schedule.js';
 import { keyBadge, repoBadge, teamReady } from './setup.js';
+import { collegeKey, OTHER, typedColleges } from './colleges.js';
 import { cohortResults, DEFAULT_DELIVERABLES, DELIVERY, MEMBER_PARTS, selection, TEAM_PARTS, weights } from './scoring.js';
 
 // Until js/config.js is filled in, the admin only says so (see the end of this file).
@@ -22,7 +23,7 @@ const TEAM_COLS = 'id, cohort_id, college_id, number, name, status, key_last4, k
 
 const state = { me: null, cohorts: [], colleges: [], students: [], teams: [], sessions: [], attendance: [], checkins: [], settings: null,
   teamWeeks: [], memberWeeks: [], teamJudging: [], memberJudging: [],
-  cohort: localStorage.getItem('admin.cohort') || '', college: '', tab: 'overview', draft: null, draftDirty: false, draftSaved: false, started: false };
+  cohort: localStorage.getItem('admin.cohort') || '', college: '', typed: '', ticked: new Set(), tab: 'overview', draft: null, draftDirty: false, draftSaved: false, started: false };
 
 // ------------------------------------------------------------ helpers
 function toast(msg) {
@@ -138,17 +139,36 @@ async function loadAll() {
   $('#cohortPick').innerHTML = state.cohorts.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.status === 'draft' ? ' (draft)' : ''}</option>`).join('') ||
     '<option value="">No cohorts yet</option>';
   $('#cohortPick').value = state.cohort;
-  const pick = $('#collegePick');
-  const opts = (isAdmin() ? [['', 'All colleges']] : []).concat(state.colleges.filter((c) => isAdmin() || c.id === state.me.college_id).map((c) => [c.id, c.name]));
-  pick.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
-  pick.value = state.college; pick.disabled = !isAdmin();
+  fillCollegePick();
   $('#staffCollege').innerHTML = state.colleges.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   render();
 }
-$('#collegePick').addEventListener('change', (e) => { state.college = e.target.value; state.draft = null; render(); });
+/** The colleges typed under "Other" in this cohort. */
+const typedHere = () => typedColleges(state.students.filter(inCohort));
+/** The college list at the top. Admins also get each college typed under "Other"; its value is "other:" and its key. */
+function fillCollegePick() {
+  const pick = $('#collegePick');
+  const typed = isAdmin() ? typedHere() : [];
+  if (state.typed && !typed.some((g) => g.key === state.typed)) { state.typed = ''; state.college = ''; } // grouped, or not in this cohort
+  const opts = (isAdmin() ? [['', 'All colleges']] : []).concat(state.colleges.filter((c) => isAdmin() || c.id === state.me.college_id).map((c) => [c.id, c.id === OTHER && typed.length ? 'Other (all)' : c.name]));
+  const html = (list) => list.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  pick.innerHTML = html(opts) + (typed.length ? `<optgroup label="Typed under Other">${html(typed.map((g) => [`${OTHER}:${g.key}`, g.name]))}</optgroup>` : '');
+  pick.value = state.typed ? `${OTHER}:${state.typed}` : state.college;
+  pick.disabled = !isAdmin();
+}
+function pickCollege(value) {
+  const typed = value.startsWith(`${OTHER}:`);
+  state.college = typed ? OTHER : value;
+  state.typed = typed ? value.slice(OTHER.length + 1) : '';
+  state.draft = null;
+  $('#collegePick').value = value;
+  render();
+}
+$('#collegePick').addEventListener('change', (e) => pickCollege(e.target.value));
 $('#cohortPick').addEventListener('change', (e) => {
   state.cohort = e.target.value; state.draft = null;
   localStorage.setItem('admin.cohort', state.cohort);
+  fillCollegePick();
   render();
 });
 
@@ -171,19 +191,19 @@ function render() {
     colleges: renderColleges, staff: renderStaff, emails: renderEmails, settings: renderSettings })[state.tab]();
 }
 const inCohort = (s) => s.cohort_id === state.cohort;
-const inScope = (s) => inCohort(s) && (!state.college || s.college_id === state.college);
+const inScope = (s) => inCohort(s) && (!state.college || s.college_id === state.college) && (!state.typed || collegeKey(s.college_other) === state.typed);
 
 // ------------------------------------------------------------ overview
 function renderOverview() {
   const cols = state.colleges.filter((c) => !state.college || c.id === state.college);
-  const rows = cols.map((c) => {
-    const ss = state.students.filter((s) => inCohort(s) && s.college_id === c.id);
+  const count = (c, ss) => {
     const pub = state.teams.filter((t) => t.cohort_id === state.cohort && t.college_id === c.id && t.status === 'published');
     const active = ss.filter((s) => s.status !== 'withdrawn');
     return { c, registered: active.length, withdrawn: ss.length - active.length, noGithub: active.filter((s) => !s.github).length,
       inTeam: active.filter((s) => s.team_id).length, teams: Math.floor(active.length / (cohort()?.team_size ?? 4)),
       published: pub.length, ready: pub.filter(teamReady).length };
-  });
+  };
+  const rows = cols.map((c) => count(c, state.students.filter((s) => inScope(s) && s.college_id === c.id)));
   const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
   const c = cohort();
   const held = state.sessions.filter((se) => se.cohort_id === state.cohort && se.kind === 'live' && se.starts_at && Date.parse(se.starts_at) < Date.now());
@@ -196,8 +216,16 @@ function renderOverview() {
     .map(([l, v, id]) => `<div class="stat"${id ? ` id="${id}"` : ''}><b>${v}</b><span>${l}</span></div>`).join('') +
     (c ? `<p class="hint full" style="grid-column:1/-1">${esc(c.name)} · ${esc(PHASE_LABEL[phase(c)] ?? c.status)} · ${esc(fmtRange(c.starts_on, c.ends_on))}</p>` : '<p class="hint">Add a cohort under Cohorts to start.</p>');
   $('#overviewTable').innerHTML = `<thead><tr><th>College</th><th class="num">Registered</th><th class="num">No GitHub</th><th class="num">In a team</th><th class="num">Teams of ${cohort()?.team_size ?? 4}</th><th class="num">Ready for week 1</th><th class="num">Withdrawn</th></tr></thead><tbody>` +
-    rows.map((r) => `<tr><td>${esc(r.c.name)}${r.c.active ? '' : ' <span class="badge">inactive</span>'}</td><td class="num">${r.registered}</td><td class="num">${r.noGithub}</td><td class="num">${r.inTeam}</td><td class="num">${r.teams}</td>
-      <td class="num">${r.published ? `${r.ready} / ${r.published}` : '<span class="hint">no teams</span>'}</td><td class="num">${r.withdrawn}</td></tr>`).join('') + '</tbody>';
+    rows.map((r) => {
+      const line = (x, name, ready) => `<td>${name}</td><td class="num">${x.registered}</td><td class="num">${x.noGithub}</td><td class="num">${x.inTeam}</td><td class="num">${x.teams}</td><td class="num">${ready}</td><td class="num">${x.withdrawn}</td>`;
+      const ready = r.published ? `${r.ready} / ${r.published}` : '<span class="hint">no teams</span>';
+      // under Other, the colleges students typed; they count in the Other line, so they aren't added again
+      const typed = r.c.id === OTHER ? typedColleges(state.students.filter(inScope)) : [];
+      const group = typed.length && isAdmin() ? ' <button class="small ghost" id="groupOther" style="margin-left:10px">Group these</button>' : '';
+      return `<tr>${line(r, `${esc(r.c.name)}${r.c.active ? '' : ' <span class="badge">inactive</span>'}${group}`, ready)}</tr>` +
+        typed.map((g) => `<tr class="typed">${line(count(r.c, g.students), esc(g.name), '')}</tr>`).join('');
+    }).join('') + '</tbody>';
+  $('#groupOther')?.addEventListener('click', () => openGroup(state.typed));
   loadViews();
 }
 
@@ -294,8 +322,12 @@ function draftFromSaved() {
 }
 function renderTeams() {
   const need = !state.college || !cohort();
-  $('#teamsNeedCollege').hidden = !need; $('#teamsPanel').hidden = need;
+  $('#teamsNeedCollege').hidden = !need; $('#teamsNeedGroup').hidden = need || !state.typed; $('#teamsPanel').hidden = need || Boolean(state.typed);
   if (need) return;
+  if (state.typed) {
+    $('#teamsNeedGroupText').textContent = `${typedHere().find((g) => g.key === state.typed)?.name ?? 'This college'} isn't on the college list yet. Add it, or move its students to a college on the list, to form its own teams.`;
+    return;
+  }
   const pool = eligible();
   const pub = collegeTeams().filter((t) => t.status === 'published');
   if (!state.draft) { state.draft = draftFromSaved(); state.draftSaved = Boolean(state.draft); state.draftDirty = false; }
@@ -457,11 +489,83 @@ const COLLEGE_FIELDS = [
   ['id', 'Short id', 'lowercase, e.g. gvp'], ['name', 'College name'], ['seat_limit', 'Seat limit', 'optional'],
 ];
 function renderColleges() {
+  renderOther();
   $('#collegeTable').innerHTML = `<thead><tr><th>College</th><th class="num">Registered (this cohort)</th><th class="num">Seats</th><th></th></tr></thead><tbody>` +
     state.colleges.map((c) => `<tr><td>${esc(c.name)}<br><span class="hint">${esc(c.id)}${c.active ? '' : ' · inactive'}</span></td><td class="num">${state.students.filter((s) => inCohort(s) && s.college_id === c.id && s.status !== 'withdrawn').length}</td>
       <td class="num">${c.seat_limit ?? ''}</td><td><button class="small ghost" data-edit="${esc(c.id)}">Edit</button></td></tr>`).join('') + '</tbody>';
   $$('[data-edit]').forEach((b) => b.addEventListener('click', () => editCollege(state.colleges.find((c) => c.id === b.dataset.edit))));
 }
+// Students who typed their college under "Other", in every cohort: a college is the same college in all of them.
+function openGroup(key) {
+  state.ticked = new Set(key ? [key] : []);
+  $('#groupTo').value = ''; $('#groupName').value = ''; delete $('#groupName').dataset.typed;
+  state.tab = 'colleges'; render();
+  $('#otherBox').scrollIntoView({ block: 'start' });
+}
+$('#goGroup').addEventListener('click', () => openGroup(state.typed));
+const tickedGroups = () => typedColleges(state.students).filter((g) => state.ticked.has(g.key));
+function renderOther() {
+  const groups = typedColleges(state.students);
+  state.ticked = new Set(groups.map((g) => g.key).filter((k) => state.ticked.has(k)));
+  $('#otherBox').hidden = !groups.length;
+  $('#otherTable').innerHTML = '<thead><tr><th><span class="sr">Tick</span></th><th>Name typed</th><th class="num">Students</th><th></th></tr></thead><tbody>' + groups.map((g, i) => {
+    const gone = g.students.filter((s) => s.status === 'withdrawn').length;
+    return `<tr><td style="width:1%"><input type="checkbox" id="tick${i}" data-tick="${esc(g.key)}"${state.ticked.has(g.key) ? ' checked' : ''}></td>
+      <td><label for="tick${i}">${esc(g.name)}</label>${g.spellings.length > 1 ? `<br><span class="hint">Also typed ${g.spellings.slice(1).map(([n, c]) => `${esc(n)} (${c})`).join(', ')}</span>` : ''}</td>
+      <td class="num">${g.students.length - gone}${gone ? `<br><span class="hint">and ${gone} withdrawn</span>` : ''}</td>
+      <td><button type="button" class="small ghost" data-see="${esc(g.key)}">See students</button></td></tr>`;
+  }).join('') + '</tbody>';
+  const to = $('#groupTo'), was = to.value;
+  to.innerHTML = '<option value="">A new college</option>' + state.colleges.filter((c) => c.id !== OTHER).map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.active ? '' : ' (inactive)'}</option>`).join('');
+  to.value = state.colleges.some((c) => c.id === was) ? was : '';
+  $$('[data-tick]').forEach((b) => b.addEventListener('change', () => { if (b.checked) state.ticked.add(b.dataset.tick); else state.ticked.delete(b.dataset.tick); groupNote(); }));
+  $$('[data-see]').forEach((b) => b.addEventListener('click', () => seeTyped(b.dataset.see)));
+  groupNote();
+}
+function seeTyped(key) {
+  if (!typedHere().some((g) => g.key === key)) { // typed in another cohort: go to that cohort
+    state.cohort = state.students.find((s) => s.college_id === OTHER && collegeKey(s.college_other) === key).cohort_id;
+    localStorage.setItem('admin.cohort', state.cohort); $('#cohortPick').value = state.cohort; fillCollegePick();
+  }
+  $('#fStatus').value = ''; $('#fSearch').value = '';
+  state.tab = 'students'; pickCollege(`${OTHER}:${key}`);
+}
+/** The college on the list the ticked students go to, or undefined when a new one will be added. */
+function groupTarget() {
+  const id = $('#groupTo').value, key = collegeKey($('#groupName').value);
+  return state.colleges.find((c) => c.id !== OTHER && (id ? c.id === id : key && collegeKey(c.name) === key));
+}
+function groupNote() {
+  const groups = tickedGroups(), isNew = !$('#groupTo').value, name = $('#groupName');
+  $('#groupNameWrap').hidden = !isNew;
+  if (!name.dataset.typed) name.value = groups[0]?.name ?? ''; // the most used spelling, until the admin types a name
+  const n = groups.reduce((a, g) => a + g.students.length, 0), target = groupTarget();
+  $('#groupBtn').textContent = n ? `Move ${n} student${n === 1 ? '' : 's'}` : 'Move students';
+  $('#groupBtn').disabled = !n || (isNew && name.value.trim().length < 2);
+  $('#groupNote').textContent = !n ? 'Tick the names to move.' : isNew && target ? `${target.name} is already on the list, so they join it.` : '';
+}
+$('#groupTo').addEventListener('change', groupNote);
+$('#groupName').addEventListener('input', (e) => { if (e.target.value) e.target.dataset.typed = '1'; else delete e.target.dataset.typed; if (e.target.value) groupNote(); else { $('#groupBtn').disabled = true; $('#groupNote').textContent = ''; } });
+$('#groupForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const groups = tickedGroups(), target = groupTarget(), name = $('#groupName').value.trim();
+  const ids = groups.flatMap((g) => g.students.map((s) => s.id));
+  if (!ids.length) return;
+  const spellings = groups.flatMap((g) => g.spellings);
+  const text = `${target ? `They move to <strong>${esc(target.name)}</strong>.` : `<strong>${esc(name)}</strong> is added to the college list and the registration page, and they move to it.`} This page can't move them back.</p>
+    <ul>${spellings.map(([n, c]) => `<li>${esc(n)} (${c})</li>`).join('')}</ul><p class="hint">Draft teams under Other lose these students. No email is sent.`;
+  if (!(await confirmAction(`Move ${ids.length} student${ids.length === 1 ? '' : 's'}`, text, 'Move'))) return;
+  await run($('#groupBtn'), async () => {
+    const r = await staffCall({ action: 'group_other', student_ids: ids, college_id: target?.id ?? '', name: target ? '' : name });
+    state.ticked.clear(); $('#groupTo').value = ''; delete $('#groupName').dataset.typed; state.draft = null;
+    toast(`${r.moved} student${r.moved === 1 ? '' : 's'} moved to ${r.name}${r.created ? ', now on the list' : ''}`);
+    await loadAll();
+    if (r.skipped.length) {
+      await dialog(`${r.skipped.length} not moved`, `<p>These students are still under Other:</p><ul>${r.skipped.map((s) => `<li>${esc(s.name)} (${esc(s.reference)}): ${esc(s.reason)}</li>`).join('')}</ul>`);
+    }
+  });
+  if (state.tab === 'colleges') groupNote();
+});
 $('#addCollege').addEventListener('click', () => editCollege(null));
 function editCollege(c) {
   const v = (k) => esc(c?.[k] ?? '');

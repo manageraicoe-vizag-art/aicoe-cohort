@@ -272,6 +272,7 @@ Sign in at `/admin.html` with your email, then:
 
 Choose the cohort at the top of the admin; every tab then shows that cohort.
 - **During registration**: the Overview shows, per college, how many have registered, how many teams that makes, and anyone without a GitHub username.
+- **Colleges typed under "Other"**: the Overview and the college list at the top show each one. Under **Colleges > Typed under Other**, tick the names that are the same college and move those students to a college on the list, or to a new one (it is added to the list and the registration page). Do this before forming teams: a team is formed within one college.
 - **After registration closes**: untick "Registration is open". Per college: **Teams and keys > Generate teams**, review warnings, move people if needed, **Save draft**, **Publish and email teams**. Each team then buys its own OpenAI API credit.
 - **Before week 1**: under **Teams and keys > Team setup and weekly calls**, see which teams have their repository (every teammate a collaborator) and a working key with credit; the Overview counts the teams ready per college. Chase the rest (an announcement works well). If RTIH sets up a team's key instead, paste it there and **Email keys to team leaders**.
 - **Every week**: the same table shows which teams uploaded their Google Meet screenshot (W1, W2, …; click to open).

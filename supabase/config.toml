@@ -20,8 +20,10 @@ additional_redirect_urls = [
   "http://127.0.0.1:8080/learn.html", "http://localhost:8080/learn.html",
 ]
 
-# Branded sign-in emails (local copies; the live project's templates are pasted into the dashboard,
-# Authentication > Emails > Templates; see README). Made from _shared/html.ts so they match the other emails.
+# Branded sign-in emails, made from _shared/html.ts so they match the other emails. "confirmation" is the one a
+# student gets on their first sign-in, "magic_link" every time after. To put them on the live project run
+# `bash supabase/templates/push.sh <project-ref>` (README, step 1.5). Never `supabase config push` from here:
+# it would also put the local site_url and redirect URLs above on the live project.
 [auth.email.template.magic_link]
 subject = "RTIH AI CoE: Your sign-in link"
 content_path = "./supabase/templates/magic_link.html"

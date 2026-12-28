@@ -173,6 +173,7 @@ public key sees cohorts that are not drafts and `session_schedule` (published se
    ```
 4. **Authentication > URL configuration**: set Site URL to your website address (`https://manageraicoe-vizag-art.github.io/aicoe-cohort`) and add `https://manageraicoe-vizag-art.github.io/aicoe-cohort/admin.html` and `https://manageraicoe-vizag-art.github.io/aicoe-cohort/learn.html` to the redirect URLs.
 5. **Authentication > Emails > SMTP Settings**: turn on custom SMTP with one of the Google accounts from step 2 (host `smtp.gmail.com`, port `465`, the account's email as username and sender, its app password, sender name `RTIH AI CoE`). Then **Authentication > Rate Limits**: raise "Rate limit for sending emails" to about 500 an hour. Supabase's built-in sender allows only a few emails an hour for the whole site, which shows up as "email rate limit exceeded" on the sign-in pages.
+   Then put the site's own sign-in emails in place of Supabase's plain ones: `bash supabase/templates/push.sh <project-ref>` (run it again after changing a file in `supabase/templates/`). It changes the two sign-in emails only: the one a student gets on their first sign-in ("Confirm sign up" in the dashboard) and the one for every sign-in after ("Magic link"). Don't run `supabase config push` from the repo: `config.toml` holds the local test addresses, and that would put them on the live site.
 6. **Settings > API**: copy the Project URL and the `anon` public key into `web/js/config.js`.
 
 ### 2. Email (Google Workspace, free)

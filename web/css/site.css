@@ -43,7 +43,7 @@ header.site .brand { display: flex; align-items: center; gap: 16px; text-decorat
 .subnav .links a:hover { color: var(--ink); }
 .subnav .links a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
 .subnav a:focus-visible, header.site .bar a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.subnav .tools { gap: 10px; }
+.subnav .tools { gap: 10px; max-width: 100%; }
 header.site .account { gap: 12px; justify-content: flex-end; flex-wrap: nowrap; flex: none; }
 header.site .account .btn, header.site .account button { white-space: nowrap; }
 header.site .account .mine { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; padding: 6px 0 4px; border-bottom: 2px solid var(--accent); }

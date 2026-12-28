@@ -286,4 +286,12 @@ ${a.body}
 
 All announcements: ${learn(s, c)}${sign(s)}`,
   }),
+
+  /** An email an admin wrote, to one student or many. m: { subject, body } */
+  message: (st: S, m: S, c: S, s: S): Mail => ({
+    subject: `${c.name}: ${m.subject}`,
+    text: `Hi ${first(st.name)},
+
+${m.body}${sign(s)}`,
+  }),
 };

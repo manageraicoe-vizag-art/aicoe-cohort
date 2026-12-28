@@ -6,6 +6,7 @@ import { fmtRange, phase, PHASE_LABEL } from './cohorts.js';
 import { attendanceBySession, attendanceCsv, istLabel } from './schedule.js';
 import { keyBadge, repoBadge, teamReady } from './setup.js';
 import { collegeKey, OTHER, typedColleges } from './colleges.js';
+import { mailGroups, plural, startTicks } from './mail.js';
 import { cohortResults, DEFAULT_DELIVERABLES, DELIVERY, MEMBER_PARTS, selection, TEAM_PARTS, weights } from './scoring.js';
 
 // Until js/config.js is filled in, the admin only says so (see the end of this file).
@@ -97,6 +98,7 @@ async function onSession(session) {
   $('#login').hidden = true; $('#app').hidden = false; $('#who').hidden = false; $('#account').hidden = false;
   $('#meLabel').textContent = `${email} · ${me.role === 'admin' ? 'RTIH admin' : 'Coordinator'}`;
   buildTabs();
+  $('#writeEmail').hidden = !isAdmin(); $('#emailList').hidden = !isAdmin();
   await loadAll();
 }
 if (configured) sb.auth.onAuthStateChange((_e, session) => { setTimeout(() => onSession(session), 0); });
@@ -284,6 +286,7 @@ async function openStudent(id) {
   </dl>`;
   const buttons = [{ label: 'Close', value: null, ghost: true }];
   if (s.status !== 'withdrawn') buttons.push({ label: 'Resend welcome email', ghost: true, onClick: (done) => run(null, async () => { const r = await staffCall({ action: 'resend', student_id: s.id }); toast(`Email ${r.email}`); done(null); }) });
+  if (isAdmin()) buttons.push({ label: 'Email', ghost: true, onClick: (done) => { done(null); writeEmail({ one: s }); } });
   if (s.status !== 'withdrawn' && !(team && team.status === 'published')) {
     buttons.push({ label: 'Withdraw', ghost: true, onClick: async (done) => {
       done(null);
@@ -623,6 +626,121 @@ $('#resendWelcome').addEventListener('click', async (e) => {
     renderEmails();
   });
 });
+
+// ------------------------------------------------------------ write an email (admins)
+/**
+ * Write an email to students of the chosen cohort, see it as they will get it, then send it: one email each.
+ * start: { one: student } writes to one student, { list: true } to the list on the Students tab; with neither,
+ * the admin chooses everyone or colleges.
+ */
+async function writeEmail(start = {}) {
+  if (!start.one) await loadAll(); // someone may have registered since the page was opened
+  const c = cohort();
+  if (!c) { toast('Choose a cohort first.'); return; }
+  const groups = mailGroups(state.students.filter(inCohort), state.colleges);
+  const everyone = groups.flatMap((g) => g.students);
+  const list = start.list ? filteredStudents().filter((s) => s.status !== 'withdrawn') : null;
+  if (list && !list.length) { toast('There is nobody in this list to email.'); return; }
+  if (!start.one && !everyone.length) { toast('Nobody has registered for this cohort yet.'); return; }
+  const draft = { to: start.one ? 'one' : list ? 'list' : state.college ? 'colleges' : 'all', ticked: new Set(startTicks(groups, state.college, state.typed)), subject: '', body: '' };
+  const people = () => ({ one: [start.one], list, all: everyone }[draft.to] ?? groups.filter((g) => draft.ticked.has(g.id)).flatMap((g) => g.students));
+  const toLabel = (n) => ({ one: `${start.one?.name} (${start.one?.email})`, list: `The ${plural(n)} in the list under Students`, all: `Everyone in ${c.name}: ${plural(n)}` }[draft.to] ??
+    `${plural(n)}: ${groups.filter((g) => draft.ticked.has(g.id)).map((g) => g.name).join(', ')}`);
+  const call = (mode, ids) => staffCall({ action: 'send_message', mode, cohort_id: c.id, student_ids: ids, message: { subject: draft.subject, body: draft.body } });
+  const note = (text) => { $('#mNote').textContent = text; };
+  /** Run a button of the open dialog: every button waits, and an error is shown in the dialog. */
+  const busy = async (fn, onError = (e) => e.message) => {
+    const bs = $$('#dlgFoot button'); bs.forEach((x) => { x.disabled = true; });
+    try { await fn(); } catch (e) { note(onError(e)); } finally { bs.forEach((x) => { x.disabled = false; }); }
+  };
+
+  // Step 1: who it goes to, the subject and the message. Resolves with the preview from the server, or null.
+  // A div, not a form: a form with one text box sends itself when Enter is pressed in it.
+  const write = () => {
+    const to = start.one ? `<div class="full"><span class="hint">To</span><br><strong>${esc(start.one.name)}</strong> <span class="hint">${esc(start.one.email)}${start.one.status === 'withdrawn' ? ' · withdrawn' : ''}</span></div>`
+      : `<label class="f full">To <select id="mTo">
+          ${list ? `<option value="list">The ${plural(list.length)} in the list under Students</option>` : ''}
+          <option value="all">Everyone in ${esc(c.name)} (${everyone.length})</option><option value="colleges">Chosen colleges</option></select></label>
+        <fieldset class="full ticks" id="mColleges" hidden><legend class="sr">Colleges</legend>${groups.map((g) =>
+          `<label class="check"><input type="checkbox" value="${esc(g.id)}"${draft.ticked.has(g.id) ? ' checked' : ''}><span>${esc(g.name)} <span class="hint">${g.students.length}</span></span></label>`).join('')}</fieldset>`;
+    const p = dialog(start.one ? `Email ${start.one.name}` : 'Write an email', `<div class="grid">${to}
+      <label class="f full">Subject <input type="text" id="mSubject" maxlength="140" autocomplete="off" value="${esc(draft.subject)}"></label>
+      <label class="f full">Message <small>${start.one ? 'The email' : 'Each student gets their own email. It'} starts with "Hi" and ${start.one ? 'the' : 'their'} first name and ends with the contact address, so write only the message. Leave an empty line between paragraphs. Links can be clicked.</small>
+        <textarea id="mBody" rows="10" maxlength="4000">${esc(draft.body)}</textarea></label>
+      <p class="hint full" id="mNote" role="status" style="margin:0"></p></div>`,
+    [{ label: 'Cancel', value: null, ghost: true }, { label: 'See the email', onClick: (done) => {
+      draft.subject = $('#mSubject').value.trim(); draft.body = $('#mBody').value.trim();
+      const ids = people().map((s) => s.id);
+      if (!ids.length) { note('Tick at least one college.'); return; }
+      if (draft.subject.length < 3) { note('Give the email a subject.'); $('#mSubject').focus(); return; }
+      if (!draft.body) { note('Write the message.'); $('#mBody').focus(); return; }
+      busy(async () => done({ ids, ...(await call('preview', ids)) }));
+    } }]);
+    const sync = () => {
+      if (start.one) return;
+      draft.to = $('#mTo').value;
+      $('#mColleges').hidden = draft.to !== 'colleges';
+      draft.ticked = new Set($$('#mColleges input:checked').map((x) => x.value));
+      const n = people().length;
+      note(draft.to === 'colleges' && !n ? 'Tick the colleges to write to.' : `${plural(n)} will get this email.${list && draft.to === 'list' && list.length < filteredStudents().length ? ' Students who have withdrawn are left out.' : ''}`);
+    };
+    if (!start.one) { $('#mTo').value = draft.to; $('#mTo').addEventListener('change', sync); $$('#mColleges input').forEach((x) => x.addEventListener('change', sync)); }
+    sync();
+    (draft.subject ? $('#mBody') : $('#mSubject')).focus();
+    return p;
+  };
+
+  // Step 2: the email as the server will send it. Resolves with what was sent, 'back', or null.
+  const preview = (pv) => {
+    const who = start.one ? start.one.name.trim().split(/\s+/)[0] : plural(pv.students);
+    const p = dialog('Check the email', `<dl class="kv"><dt>To</dt><dd>${esc(toLabel(pv.students))}</dd><dt>Subject</dt><dd>${esc(pv.subject)}</dd></dl>
+      <iframe class="mailframe" id="mFrame" sandbox="allow-same-origin" title="The email as it will arrive"></iframe>
+      ${pv.students > 1 ? `<p class="hint" style="margin:0 0 8px">This is the email as ${esc(pv.as)} will get it. Each student gets their own, with their own first name.</p>` : ''}
+      <p class="hint" id="mNote" role="status" style="margin:0"></p>`,
+    [{ label: 'Back', value: 'back', ghost: true },
+      { label: 'Send a test to me', ghost: true, onClick: () => busy(async () => {
+        note('Sending the test…');
+        const r = await call('test', pv.ids);
+        note(r.status === 'sent' ? `Test sent to ${state.me.email}. Check your inbox and spam folder.` : `The test was not sent: ${r.error ?? r.status}`);
+      }) },
+      { label: `Send to ${who}`, onClick: (done) => busy(async () => {
+        note(pv.students > 20 ? 'Sending… this can take a minute. Keep this page open.' : 'Sending…');
+        done(await call('send', pv.ids));
+      }, (e) => `${e.message} Before sending again, look under Emails: some may have gone out.`) }]);
+    const frame = $('#mFrame');
+    // the frame runs no scripts; it is as tall as the email, and its links don't open inside it
+    frame.addEventListener('load', () => {
+      const doc = frame.contentDocument;
+      if (!doc?.body) return;
+      doc.addEventListener('click', (e) => e.preventDefault());
+      frame.style.height = `${doc.documentElement.scrollHeight}px`;
+    });
+    frame.srcdoc = pv.html;
+    return p;
+  };
+
+  let sent = null;
+  while (!sent) {
+    const pv = await write();
+    if (!pv) return;
+    const next = await preview(pv);
+    if (!next) return;
+    if (next !== 'back') sent = next;
+  }
+  // Any that failed (the daily limit of a sending account, a time limit) can be sent again, to those students only.
+  for (;;) {
+    toast(sent.students === 1 ? (sent.emails_sent ? 'Email sent' : 'The email was not sent') : `${sent.emails_sent} of ${plural(sent.students, 'email')} sent`);
+    if (state.tab === 'emails') renderEmails();
+    if (!sent.failed.length) return;
+    const failed = sent.failed;
+    const again = await dialog(`${plural(failed.length, 'email')} not sent`, `<p>${sent.emails_sent} of ${sent.students} went out. The list under Emails shows why each of the others failed.</p><p class="hint" id="mNote" role="status" style="margin:0"></p>`,
+      [{ label: 'Close', value: null, ghost: true }, { label: `Send to ${failed.length === 1 ? 'that student' : `those ${failed.length}`} again`, onClick: (done) => busy(async () => { note('Sending…'); done(await call('send', failed)); }) }]);
+    if (!again) return;
+    sent = again;
+  }
+}
+$('#writeEmail').addEventListener('click', () => writeEmail());
+$('#emailList').addEventListener('click', () => writeEmail({ list: true }));
 
 // ------------------------------------------------------------ settings
 function renderSettings() {

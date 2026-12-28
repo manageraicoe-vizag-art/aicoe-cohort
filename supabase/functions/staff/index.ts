@@ -2,7 +2,7 @@
 // server, the change is written to the audit log, and the right email goes out.
 import { audit, db, getCohort, getSettings, safeText, serve, str, UserError } from "../_shared/common.ts";
 import { checkRepo, recheckKey, submitKey } from "../_shared/checks.ts";
-import { deliver, emails, emailService, sendBatch, sendEmail } from "../_shared/email.ts";
+import { deliver, emails, emailService, previewHtml, sendBatch, sendEmail } from "../_shared/email.ts";
 import { notifyLeaderChanged, notifySelected, notifyWithdrawn, remindCheckins, remindSetup, sendFeedback } from "../_shared/notify.ts";
 import { DELIVERY, override, panelMarks, parseDeliverables, scoringSettings } from "../_shared/scoring.ts";
 import { matchAttendance, missingSessions, weeklySessions } from "../_shared/sessions.ts";
@@ -149,6 +149,41 @@ serve(async (req, b) => {
     const [r] = await deliver([{ kind: "test", to: me.email, subject: "RTIH AI CoE: test email",
       text: `This is a test email from the cohort admin page, sent ${new Date().toISOString()}.\n\nIf you can read this, email is working.` }]);
     return { service: emailService(), status: r.status, error: r.error };
+  }
+
+  // An email an admin writes, to the students given (all in one cohort): one email each, starting "Hi <first name>,".
+  // mode "preview" returns the email as the first of them will get it, "test" sends that one to the admin, and
+  // "send" sends them all. Students who have withdrawn are left out, unless the email is to one student only.
+  if (a === "send_message") {
+    adminOnly(me);
+    const c = await getCohort(str(b.cohort_id, 40));
+    const msg = check.message(b.message ?? {});
+    const ids = Array.isArray(b.student_ids) ? [...new Set(b.student_ids.map((x: unknown) => str(x, 40)))] as string[] : [];
+    if (!ids.length) throw new UserError("Choose who to email.");
+    if (ids.length > 5000 || ids.some((x) => !/^[0-9a-f-]{36}$/i.test(x))) throw new UserError("Student not found.");
+    const people: any[] = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await db.from("students").select("id, reference, name, email, college_id, status").eq("cohort_id", c.id).in("id", ids.slice(i, i + 100));
+      if (error) throw error;
+      people.push(...(data ?? []));
+    }
+    const to = people.filter((st) => st.status !== "withdrawn" || ids.length === 1).sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
+    if (!to.length) throw new UserError("None of these students can be emailed: they have withdrawn or are not in this cohort. Reload the page.");
+    const first = emails.message(to[0], msg, c, s);
+    if (b.mode === "preview") return { students: to.length, as: to[0].name, subject: first.subject, text: first.text, html: previewHtml(first.subject, first.text) };
+    if (b.mode === "test") {
+      const [r] = await deliver([{ kind: "message_test", to: me.email, subject: first.subject, text: first.text, who: { cohort_id: c.id } }]);
+      return { service: emailService(), status: r.status, error: r.error };
+    }
+    if (b.mode !== "send") throw new UserError("Unknown action.");
+    const res = await sendBatch(to.map((st) => {
+      const m = emails.message(st, msg, c, s);
+      return { kind: "message", to: st.email, subject: m.subject, text: m.text, who: { student_id: st.id, college_id: st.college_id, cohort_id: c.id } };
+    }));
+    const failed = to.filter((_, i) => res[i] !== "sent");
+    const r = { students: to.length, emails_sent: to.length - failed.length, emails_failed: failed.length };
+    await audit(me.email, "message_sent", to.length === 1 ? to[0].reference : c.id, { subject: msg.subject, ...r });
+    return { ...r, failed: failed.map((st) => st.id) };
   }
 
   // ------------------------------------------------ teams (admins), per cohort and college

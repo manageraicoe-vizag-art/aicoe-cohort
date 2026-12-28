@@ -124,3 +124,9 @@ test("welcome for an Other-college student doesn't name a college called Other",
   assert.match(m.text, /students whose colleges aren't on our list/);
   assert.doesNotMatch(m.text, /from Other/);
 });
+
+test("an email an admin writes: the cohort and subject, a greeting, the message as written, the contact line", () => {
+  const m = emails.message(st, { subject: "Bring your laptop", body: "Sunday's session is hands-on.\n\nSee https://example.org/setup first." }, c, s);
+  assert.equal(m.subject, "AI Builders: Bring your laptop");
+  assert.equal(m.text, "Hi Kiran,\n\nSunday's session is hands-on.\n\nSee https://example.org/setup first.\n\nQuestions: head@rtih.test\n\nRTIH AI Centre of Excellence, Visakhapatnam");
+});

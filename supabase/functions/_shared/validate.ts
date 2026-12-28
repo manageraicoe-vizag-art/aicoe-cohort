@@ -219,6 +219,14 @@ export function announcement(b: Record<string, unknown>) {
   return row;
 }
 
+/** An email an admin writes to students: a subject and the message. */
+export function message(b: Record<string, unknown>) {
+  const m = { subject: str(b.subject, 140), body: multiline(b.body, 4000) };
+  if (m.subject.length < 3) throw new UserError("Give the email a subject.");
+  if (!m.body) throw new UserError("Write the message.");
+  return m;
+}
+
 export type ParticipantChange =
   | { action: "update_github"; github: string }
   | { action: "withdraw"; reason: string | null };

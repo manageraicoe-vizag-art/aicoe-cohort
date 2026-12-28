@@ -2,7 +2,8 @@
 // database's access rules then let them read their own registration, their own team's name, and the
 // published sessions, recordings and announcements of the cohorts they are registered for.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { callFn, configured, esc, fileToBase64, NOT_CONFIGURED } from './api.js';
+import { callFn, configured, esc, fileToBase64, NOT_CONFIGURED, readPublic } from './api.js';
+import { OTHER } from './colleges.js';
 import { fmtRange, phase, PHASE_LABEL, currentWeek } from './cohorts.js';
 import { attendanceSummary, canJoin, embedUrl, istLabel, split, until } from './schedule.js';
 import { downloadIcs } from './ics.js';
@@ -13,7 +14,7 @@ import { DELIVERY, distinction, memberScore, teamScore, weights } from './scorin
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const params = new URLSearchParams(location.search);
-const state = { email: '', regs: [], cohorts: [], cohort: params.get('c') || '', sessions: [], news: [], attendance: [], team: null, setup: null, setupError: '', feedback: null };
+const state = { email: '', regs: [], cohorts: [], cohort: params.get('c') || '', sessions: [], news: [], attendance: [], team: null, setup: null, setupError: '', feedback: null, colleges: null };
 
 let sb = null;
 if (configured) {
@@ -38,7 +39,7 @@ $('#signOut').addEventListener('click', async () => { await sb.auth.signOut(); l
 // ------------------------------------------------------------ data
 async function loadMine() {
   const { data: regs, error } = await sb.from('students')
-    .select('id, reference, name, cohort_id, college_id, status, team_id, team_role, github').neq('status', 'withdrawn');
+    .select('id, reference, name, cohort_id, college_id, college_other, status, team_id, team_role, github').neq('status', 'withdrawn');
   if (error) throw error;
   state.regs = regs ?? [];
   if (!state.regs.length) return;
@@ -154,6 +155,7 @@ function render() {
   $('#githubInput').value = reg.github ?? '';
   $('#withdrawBox').hidden = Boolean(state.team) || p === 'completed' || p === 'archived';
   $('#mineMsg').textContent = '';
+  drawCollege(reg);
 
   const news = [...state.news].sort((x, y) => Number(y.pinned) - Number(x.pinned));
   $('#news').innerHTML = news.length ? news.map((n) => `<article class="news${n.pinned ? ' pinned' : ''}">
@@ -365,6 +367,37 @@ $('#githubForm').addEventListener('submit', async (e) => {
     const reg = state.regs.find((x) => x.cohort_id === state.cohort);
     reg.github = r.github; $('#githubInput').value = r.github;
     $('#mineMsg').textContent = `Saved: github.com/${r.github}`;
+  } catch (err) { $('#mineMsg').textContent = err.message; }
+  finally { btn.disabled = false; }
+});
+
+// A student who typed their college under "Other" can correct it until their team is announced: choose it from
+// the list, or type its name again.
+async function drawCollege(reg) {
+  const form = $('#collegeForm');
+  form.hidden = true;
+  if (reg.college_id !== OTHER || state.team) return;
+  try { state.colleges ??= await readPublic('colleges?select=id,name&active=eq.true&order=name'); } catch { return; } // no list: nothing to correct with
+  if (state.regs.find((x) => x.cohort_id === state.cohort) !== reg || reg.college_id !== OTHER) return; // another cohort was chosen meanwhile
+  const sel = $('#collegeSelect');
+  sel.innerHTML = '';
+  state.colleges.filter((c) => c.id !== OTHER).forEach((c) => sel.add(new Option(c.name, c.id)));
+  sel.add(new Option('Other (not listed)', OTHER));
+  sel.value = OTHER;
+  $('#collegeTyped').value = reg.college_other ?? '';
+  $('#collegeTypedWrap').hidden = false;
+  form.hidden = false;
+}
+$('#collegeSelect').addEventListener('change', (e) => { $('#collegeTypedWrap').hidden = e.target.value !== OTHER; });
+$('#collegeForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.submitter; btn.disabled = true;
+  try {
+    const r = await participantCall({ action: 'update_college', college_id: $('#collegeSelect').value, college_other: $('#collegeTyped').value });
+    const reg = state.regs.find((x) => x.cohort_id === state.cohort);
+    reg.college_id = r.college_id; reg.college_other = r.college_other;
+    await drawCollege(reg); // a college on the list is final here; a typed one can still be corrected
+    $('#mineMsg').textContent = `Saved: your college is ${r.college}.`;
   } catch (err) { $('#mineMsg').textContent = err.message; }
   finally { btn.disabled = false; }
 });

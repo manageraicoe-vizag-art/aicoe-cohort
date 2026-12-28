@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { githubUser, isDate, isEmail, mobile, multiline, safeText, str, todayIST, url } from "../../supabase/functions/_shared/text.ts";
+import { collegeKey, githubUser, isDate, isEmail, mobile, multiline, safeText, str, todayIST, url } from "../../supabase/functions/_shared/text.ts";
+import { collegeKey as pageKey } from "../../web/js/colleges.js";
 
 test("str trims, removes control characters and caps the length", () => {
   assert.equal(str("  Kiran\tKumar\n "), "Kiran Kumar");
@@ -45,4 +46,12 @@ test("githubUser and mobile clean what people type", () => {
 test("todayIST rolls over at midnight India time, not UTC", () => {
   assert.equal(todayIST(Date.parse("2027-01-03T18:29:00Z")), "2027-01-03");
   assert.equal(todayIST(Date.parse("2027-01-03T18:31:00Z")), "2027-01-04");
+});
+
+test("a college's key is the same on the server and on the website", () => {
+  for (const name of ["ADITYA  University.", "Aditya university", "Science & Arts", "science and arts", "--", "", "Sri Venkateswara College (SVC)", "GITAM – Vizag"]) {
+    assert.equal(collegeKey(name), pageKey(name), name);
+  }
+  assert.equal(collegeKey("ADITYA  University."), "adityauniversity");
+  assert.equal(collegeKey("Science & Arts"), collegeKey("science and arts"));
 });

@@ -483,6 +483,19 @@ serve(async (req, b) => {
     return { id: row.id };
   }
 
+  // Students who typed their college under "Other" move to a college on the list, or to a new one (see app_group_other).
+  if (a === "group_other") {
+    adminOnly(me);
+    const ids = Array.isArray(b.student_ids) ? [...new Set(b.student_ids.map((x: unknown) => str(x, 40)))] : [];
+    if (!ids.length) throw new UserError("Tick at least one college.");
+    if (ids.some((x) => !/^[0-9a-f-]{36}$/i.test(x as string))) throw new UserError("Student not found.");
+    const { data: r, error } = await db.rpc("app_group_other", { p_students: ids, p_college: str(b.college_id, 40), p_name: safeText(str(b.name, 120)).replace(/\s+/g, " ") });
+    if (error?.code === "P0001") throw new UserError(error.message);
+    if (error) throw error;
+    await audit(me.email, "other_grouped", r.college, r);
+    return { college: r.college, name: r.name, created: r.created, moved: r.moved.length, skipped: r.skipped };
+  }
+
   if (a === "add_staff") {
     adminOnly(me);
     const row = {

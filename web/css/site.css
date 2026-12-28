@@ -48,7 +48,7 @@ header.site .account { gap: 12px; justify-content: flex-end; flex-wrap: nowrap; 
 header.site .account .btn, header.site .account button { white-space: nowrap; }
 header.site .account .mine { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; padding: 6px 0 4px; border-bottom: 2px solid var(--accent); }
 header.site .account .mine:hover { color: var(--accent-ink); }
-.subnav .tools select { min-height: 34px; padding: 4px 30px 4px 10px; font-size: 14px; }
+.subnav .tools select { max-width: 100%; min-height: 34px; padding: 4px 30px 4px 10px; font-size: 14px; }
 .logo { height: 40px; width: auto; display: block; }
 .logo-dark { display: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo-light { display: none; } :root:not([data-theme="light"]) .logo-dark { display: block; } }
@@ -254,3 +254,7 @@ ul.plain li { display: flex; gap: 10px; align-items: center; justify-content: sp
 .judge td input { width: 80px; }
 dialog.dialog-wide { width: min(1080px, calc(100vw - 32px)); }
 dialog h4 { margin: 18px 0 6px; }
+
+/* admin: colleges typed under "Other", listed below the Other line */
+tr.typed td { color: var(--muted); }
+tr.typed td:first-child { padding-left: 34px; }

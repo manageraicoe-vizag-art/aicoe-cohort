@@ -36,6 +36,7 @@ const all = {
   sessionReminder: emails.sessionReminder(ms[0], se, c, s),
   recording: emails.recording(ms[0], se, c, s),
   announcement: emails.announcement(ms[0], { title: "News", body: "Hello" }, c, s),
+  message: emails.message(ms[0], { subject: "Bring your laptop", body: "Sunday is hands-on.\n\nBefore you come:\n  1. Install Python\n  2. Read https://example.org/setup" }, c, s),
 };
 
 test("every email's HTML keeps every link of its text, and the header, footer and logo", () => {

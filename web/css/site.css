@@ -256,5 +256,8 @@ dialog.dialog-wide { width: min(1080px, calc(100vw - 32px)); }
 dialog h4 { margin: 18px 0 6px; }
 
 /* admin: colleges typed under "Other", listed below the Other line */
+/* writing an email: the colleges to tick, and the email as students will get it */
+.ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; }
+.mailframe { display: block; width: 100%; height: 420px; border: 2px solid var(--rule); background: #F3EFE7; margin: 14px 0 10px; }
 tr.typed td { color: var(--muted); }
 tr.typed td:first-child { padding-left: 34px; }

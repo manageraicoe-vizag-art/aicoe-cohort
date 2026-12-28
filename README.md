@@ -156,6 +156,7 @@ Who can do what:
 | Team setup and weekly screenshots | Yes | Own college (Overview: ready for week 1) |
 | Scores, feedback, flags and evidence | Yes | Own college, read only |
 | Release or edit feedback, change a delivery, staff marks, overrides, the selection | Yes | No |
+| Write an email to one student, a list of students, chosen colleges or everyone | Yes | No |
 
 Participants (registered students, signed in on learn.html) can read only their own registrations, their own
 team (name, leader, repository and key check results, never the key), their team's weekly screenshots, their own attendance, their team's released weekly feedback and scores (through the participant function), and the published sessions and announcements of their own cohorts. The
@@ -282,6 +283,7 @@ Choose the cohort at the top of the admin; every tab then shows that cohort.
 - **Recordings**: after a session, **Edit** it and paste the recording link (unlisted YouTube or Google Drive play inside the cohort page; anything else opens in a new tab), then **Email recording**. Recordings that are not tied to a live session go in with **Add recording**.
 - **Attendance**: after a session, **Attendance**: paste the participant list from Google Meet or Zoom, **Check list**, then **Save attendance**. Emails match exactly; names match when only one participant has that name. The overview shows the average.
 - **Announcements**: post to everyone in the cohort; tick "Also email everyone" for anything urgent.
+- **Writing to students**: **Emails > Write an email** goes to everyone in the cohort or to the colleges you tick (a college typed under "Other" can be ticked on its own). **Students > Email these students** goes to the list as it is shown: the college chosen at the top, the status, the search. **Open** on a student, then **Email**, writes to that one student. You write a subject and the message; each student gets their own email, starting with "Hi" and their first name and ending with the contact address, in the same design as the other emails. Before anything is sent you see the email as it will arrive, and **Send a test to me** sends that one to you. Students who have withdrawn are left out, unless you write to one of them alone. Emails that fail (a sending account's daily limit, for example) can be sent again to those students only. The Emails list shows each one as `message`; the text of the email is not stored.
 - **After the cohort**: set it to **Completed**, then **Delete this college's keys** (and tell teams to revoke them in OpenAI).
 
 ## Tests

@@ -58,6 +58,7 @@
         </select>
         <label class="sr" for="fSearch">Search</label>
         <input type="text" id="fSearch" placeholder="Search name, email, ID, reference, GitHub" style="flex:1 1 260px;width:auto">
+        <button class="ghost small" id="emailList" hidden>Email these students</button>
         <button class="ghost small" id="exportCsv">Export CSV</button>
       </div>
       <div class="tablebox"><table id="studentTable"></table></div>
@@ -155,6 +156,7 @@
 
     <div data-tab="emails" hidden>
       <div class="row" style="margin-bottom:12px">
+        <button id="writeEmail" hidden>Write an email</button>
         <button class="ghost" id="resendWelcome">Resend welcome emails that didn't go out</button>
         <button class="ghost small" id="testEmail">Send me a test email</button>
       </div>

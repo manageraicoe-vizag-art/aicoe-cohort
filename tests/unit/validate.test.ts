@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { UserError } from "../../supabase/functions/_shared/errors.ts";
-import { announcement, cohort, istDateTime, outline, registration, session } from "../../supabase/functions/_shared/validate.ts";
+import { announcement, cohort, istDateTime, message, outline, registration, session } from "../../supabase/functions/_shared/validate.ts";
 
 const form = (over: Record<string, unknown> = {}) => ({
   cohort_id: "ai-builders-jan-2027", college_id: "gvp", name: " Kiran Kumar ", student_id: "21a91a0501", email: "Kiran@Example.com",
@@ -110,4 +110,13 @@ test("a student whose college isn't listed picks Other and types its name", () =
   assert.equal(registration(form({ college_id: "other", college_other: "  Sri   Venkateswara College " })).college_other, "Sri Venkateswara College");
   fails(() => registration(form({ college_id: "other" })), /name of your college/);
   fails(() => registration(form({ college_id: "other", college_other: "=" })), /name of your college/);
+});
+
+test("an email an admin writes needs a subject and a message", () => {
+  assert.deepEqual(message({ subject: " Bring your\nlaptop ", body: "One\r\n\r\n\r\n\r\nTwo  " }), { subject: "Bring your laptop", body: "One\n\nTwo" });
+  assert.equal(message({ subject: "x".repeat(200), body: "y".repeat(5000) }).subject.length, 140);
+  assert.equal(message({ subject: "Hello", body: "y".repeat(5000) }).body.length, 4000);
+  fails(() => message({ subject: "Hi", body: "x" }), /subject/);
+  fails(() => message({ subject: "Hello all", body: " \n " }), /Write the message/);
+  fails(() => message({}), /subject/);
 });

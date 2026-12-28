@@ -15,6 +15,9 @@ const env = (k: string) => Deno.env.get(k) || undefined; // a secret set to "" c
 const NAME = () => env("MAIL_FROM_NAME") ?? "RTIH AI CoE";
 const html = (m: Item) => emailHtml(m.subject, m.text, env("SITE_URL"));
 
+/** The HTML version an email is sent with, for the preview in the admin page. */
+export const previewHtml = (subject: string, text: string) => emailHtml(subject, text, env("SITE_URL"));
+
 /** Which service sends email now, for the admin page. */
 export const emailService = (): "smtp" | "resend" | null => (smtpConfig(env) ? "smtp" : env("RESEND_API_KEY") ? "resend" : null);
 

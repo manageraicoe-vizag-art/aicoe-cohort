@@ -120,3 +120,18 @@ test("an email an admin writes needs a subject and a message", () => {
   fails(() => message({ subject: "Hello all", body: " \n " }), /Write the message/);
   fails(() => message({}), /subject/);
 });
+
+test("a typed college is a college's name, not the student's own", async () => {
+  const { typedCollege, participantChange } = await import("../../supabase/functions/_shared/validate.ts");
+  assert.equal(typedCollege("  Aditya   University ", "Kiran Kumar"), "Aditya University");
+  fails(() => typedCollege("kiran  KUMAR.", "Kiran Kumar"), /your own name/);
+  fails(() => typedCollege(" ", "Kiran Kumar"), /name of your college/);
+  fails(() => typedCollege(undefined, "Kiran Kumar"), /name of your college/);
+  fails(() => registration(form({ college_id: "other", college_other: "KIRAN KUMAR" })), /your own name/);
+  // a student correcting their college: one from the list, or Other with the name typed again
+  assert.deepEqual(participantChange({ cohort_id: "abc", action: "update_college", college_id: "gitam", college_other: "ignored" }),
+    { action: "update_college", college_id: "gitam", college_other: null });
+  assert.deepEqual(participantChange({ cohort_id: "abc", action: "update_college", college_id: "other", college_other: " Aditya University " }),
+    { action: "update_college", college_id: "other", college_other: " Aditya University " });
+  fails(() => participantChange({ cohort_id: "abc", action: "update_college" }), /from the list/);
+});

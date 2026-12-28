@@ -50,6 +50,15 @@ export function todayIST(now: number = Date.now()): string {
 /** "Kiran Kumar" -> "Kiran" */
 export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? "";
 
+/**
+ * The same college typed two ways ("ADITYA UNIVERSITY", "Aditya university.") has the same key. The database
+ * function college_key and web/js/colleges.js do the same.
+ */
+export function collegeKey(name: unknown): string {
+  const low = String(name ?? "").toLowerCase();
+  return low.replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, "") || low.trim();
+}
+
 /** A GitHub username as people type it: "@kiran", "https://github.com/kiran/repo" -> "kiran". */
 export const githubUser = (v: unknown): string =>
   str(v, 100).replace(/^@/, "").replace(/^https?:\/\/(www\.)?github\.com\//i, "").replace(/\/.*$/, "").trim();

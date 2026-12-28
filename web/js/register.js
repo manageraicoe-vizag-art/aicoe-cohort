@@ -1,6 +1,7 @@
 import { callFn, configured, esc, NOT_CONFIGURED, readPublic } from './api.js';
 import { TURNSTILE_SITE_KEY } from './config.js';
 import { fmtRange, phase } from './cohorts.js';
+import { collegeKey } from './colleges.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -78,7 +79,11 @@ function validate(s) {
   if (s === 1) {
     need('cohort_id', 'Choose the cohort you are registering for.');
     need('college_id', 'Choose your college.');
-    if (v('college_id') === OTHER) need('college_other', "Enter your college's name."); need('name', 'Enter your full name.'); need('student_id', 'Enter your college student ID.');
+    need('name', 'Enter your full name.'); need('student_id', 'Enter your college student ID.');
+    if (v('college_id') === OTHER) {
+      need('college_other', 'Enter the name of your college.');
+      if (v('college_other') && collegeKey(v('college_other')) === collegeKey(v('name'))) ok = setErr('college_other', 'That is your own name. Enter the name of your college.') && ok;
+    }
     need('year', 'Choose your year.'); need('branch', 'Choose your branch.');
     if (v('branch') === 'Other') need('branch_other', 'Enter your branch.');
     form.phone.value = v('phone').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');

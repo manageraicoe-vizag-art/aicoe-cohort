@@ -41,7 +41,8 @@ update students set team_id = '00000000-0000-0000-0000-000000000003', team_role 
 create temp table r as select app_group_other(array[pg_temp.id('U1'), pg_temp.id('U2')], null, 'Aditya University') j;
 select expect('a new college is added', (select j ->> 'college' || '/' || (j ->> 'created') || '/' || jsonb_array_length(j -> 'moved') from r), 'aditya-university/true/2');
 select expect('it is on the public list', (select name || active from colleges where id = 'aditya-university'), 'Aditya Universitytrue');
-select expect('the typed name is kept in the result', (select j -> 'moved' -> 1 ->> 'typed' from r), 'ADITYA UNIVERSITY');
+-- both students were added in the same instant, so the order they come back in isn't fixed
+select expect('the typed names are kept in the result', (select string_agg(x ->> 'typed', '|' order by x ->> 'typed' collate "C") from r, jsonb_array_elements(j -> 'moved') x), 'ADITYA UNIVERSITY|Aditya University');
 select expect('the student moved', pg_temp.col('U2'), 'aditya-university/-');
 select expect('the student not chosen stays', pg_temp.col('U3'), 'other/Aditya university');
 select expect('a draft keeps the others and loses its leader', (select count(s.id) || '/' || coalesce(t.leader_id::text, '-') from teams t join students s on s.team_id = t.id where t.name = 'Team D1' group by t.leader_id), '1/-');

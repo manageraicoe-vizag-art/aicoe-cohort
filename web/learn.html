@@ -90,6 +90,13 @@
           <input type="text" name="github" id="githubInput" maxlength="100" autocapitalize="none" spellcheck="false" required></label>
         <button type="submit" class="ghost">Save</button>
       </form>
+      <form id="collegeForm" class="row" style="align-items:flex-end;margin-top:18px" hidden>
+        <label class="f" style="flex:1 1 240px">Your college <small>Choose it from the list. If it isn't there, choose "Other" and type its full name.</small>
+          <select id="collegeSelect" required></select></label>
+        <label class="f" id="collegeTypedWrap" style="flex:1 1 240px">Name of your college <small>As on your college ID card</small>
+          <input type="text" id="collegeTyped" maxlength="120" autocomplete="organization"></label>
+        <button type="submit" class="ghost">Save</button>
+      </form>
       <p class="hint" id="withdrawBox" style="margin-top:14px">Can't take part after all? <a href="#" id="withdrawLink">Withdraw from this cohort</a> so your place in team formation goes to someone else.</p>
       <p class="hint" id="mineMsg" aria-live="polite"></p>
     </section>

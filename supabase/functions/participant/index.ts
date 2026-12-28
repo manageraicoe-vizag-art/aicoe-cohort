@@ -1,5 +1,6 @@
 // Signed-in participants (learn.html). A student may correct their own GitHub username (team repositories
-// and certificates use it) and withdraw from a cohort before their team is published.
+// and certificates use it), correct the college they typed under "Other", and withdraw from a cohort, the last
+// two before their team is published.
 //
 // Once their team is published, they also get their team ready for week 1 and check in every week:
 //   team            the team, its members, its setup checks and its weekly check-ins
@@ -15,7 +16,8 @@ import { audit, db, getCohort, getSettings, multiline, safeText, serve, str, Use
 import { checkRepo, recheckKey, submitKey } from "../_shared/checks.ts";
 import { notifyCheckin, notifyWithdrawn } from "../_shared/notify.ts";
 import { checkinPath, checkinWeeks, MAX_IMAGE_BYTES, parseRepo, sniffImage, teamReady, waitBeforeCheck } from "../_shared/setup.ts";
-import { participantChange } from "../_shared/validate.ts";
+import { collegeKey } from "../_shared/text.ts";
+import { OTHER_COLLEGE, participantChange, typedCollege } from "../_shared/validate.ts";
 
 const TEAM_ACTIONS = ["team", "feedback", "submit_repo", "check_repo", "submit_key", "check_key", "upload_checkin"];
 const TEAM_COLS = "id, cohort_id, college_id, name, status, leader_id, repo_url, repo_status, repo_missing, repo_checked_at, key_last4, key_status, key_checked_at, key_sent_at";
@@ -43,7 +45,7 @@ function decodeImage(b64: unknown): Uint8Array {
 serve(async (req, b) => {
   const email = await signedInEmail(req);
   const cohortId = str(b.cohort_id, 40);
-  const { data: st } = await db.from("students").select("id, name, email, reference, cohort_id, college_id, status, team_id, github")
+  const { data: st } = await db.from("students").select("id, name, email, reference, cohort_id, college_id, college_other, status, team_id, github")
     .eq("email", email).eq("cohort_id", cohortId).maybeSingle();
   if (!st || st.status === "withdrawn") throw new UserError("You are not registered for this cohort.");
 
@@ -176,11 +178,40 @@ serve(async (req, b) => {
     return { github: change.github };
   }
 
-  // withdraw
   if (st.team_id) {
     const { data: t } = await db.from("teams").select("status").eq("id", st.team_id).single();
     if (t?.status === "published") throw new UserError("Your team has been published. Email us and we'll sort it out with your team.");
   }
+
+  // A student under "Other" corrects their college: they choose it from the list, or type its name again.
+  // A typed name that is on the list (however it is spelled) moves them to that college. Students can't add a
+  // college to the list: RTIH does that in the admin.
+  if (change.action === "update_college") {
+    if (st.college_id !== OTHER_COLLEGE) throw new UserError("Your college is already on our list. If it is wrong, email us and we'll correct it.");
+    const { data: cols, error: e1 } = await db.from("colleges").select("id, name").eq("active", true).neq("id", OTHER_COLLEGE);
+    if (e1) throw e1;
+    const typed = change.college_id === OTHER_COLLEGE ? typedCollege(change.college_other, st.name) : null;
+    const listed = typed ? (cols ?? []).find((c) => collegeKey(c.name) === collegeKey(typed)) : (cols ?? []).find((c) => c.id === change.college_id);
+    if (!typed && !listed) throw new UserError("Choose your college from the list.");
+    const taken = (name: string) => new UserError(`Your student ID is already registered at ${name}. Email us and we'll sort it out.`);
+    if (listed) {
+      // the same move an admin makes under Colleges: it also takes the student out of a draft team under Other
+      const { error } = await db.rpc("app_group_other", { p_students: [st.id], p_college: listed.id, p_name: null });
+      if (error?.code === "P0001") throw /already registered/.test(error.message) ? taken(listed.name) : new UserError("We couldn't change your college. Email us and we'll correct it.");
+      if (error) throw error;
+      await audit(email, "college_changed_self", st.reference, { from: st.college_other, to: listed.id });
+      return { college_id: listed.id, college_other: null, college: listed.name };
+    }
+    if (typed !== st.college_other) {
+      const { error } = await db.from("students").update({ college_other: typed }).eq("id", st.id);
+      if (error?.code === "23505") throw taken(typed!);
+      if (error) throw error;
+      await audit(email, "college_changed_self", st.reference, { from: st.college_other, to: typed });
+    }
+    return { college_id: OTHER_COLLEGE, college_other: typed, college: typed };
+  }
+
+  // withdraw
   await db.from("students").update({ status: "withdrawn", team_id: null, team_role: null }).eq("id", st.id);
   await audit(email, "withdrawn_self", st.reference, { reason: change.reason });
   await notifyWithdrawn(st);

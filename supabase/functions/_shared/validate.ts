@@ -1,7 +1,7 @@
 // Checks for what students and staff send. The register page runs the same checks, but the page can be
 // bypassed, so the server checks again here. Pure functions: no database, no Deno.
 import { UserError } from "./errors.ts";
-import { GITHUB_RE, githubUser, isDate, isEmail, mobile, multiline, RATINGS, safeText, SLUG_RE, str, url } from "./text.ts";
+import { collegeKey, GITHUB_RE, githubUser, isDate, isEmail, mobile, multiline, RATINGS, safeText, SLUG_RE, str, url } from "./text.ts";
 
 /** The college id students pick when theirs isn't listed; they type its name in college_other. */
 export const OTHER_COLLEGE = "other";
@@ -32,6 +32,14 @@ export type Registration = {
   github_comfort: number;
 };
 
+/** The college name a student typed under "Other", cleaned. It must be a college's name, not the student's own. */
+export function typedCollege(v: unknown, studentName: string): string {
+  const name = safeText(str(v, 120)).replace(/\s+/g, " ");
+  if (name.length < 2) throw new UserError("Enter the name of your college.");
+  if (collegeKey(name) === collegeKey(studentName)) throw new UserError("That is your own name. Enter the name of your college.");
+  return name;
+}
+
 /** A registration form, cleaned and checked. Throws UserError with the first problem found. */
 export function registration(b: Record<string, unknown>): Registration {
   const st: Registration = {
@@ -55,11 +63,8 @@ export function registration(b: Record<string, unknown>): Registration {
 
   if (!SLUG_RE.test(st.cohort_id)) throw new UserError("Choose the cohort you are registering for.");
   if (!st.college_id) throw new UserError("Choose your college from the list.");
-  if (st.college_id === OTHER_COLLEGE) {
-    st.college_other = safeText(str(b.college_other, 120)).replace(/\s+/g, " ") || null;
-    if (!st.college_other || st.college_other.length < 2) throw new UserError("Enter the name of your college.");
-  }
   if (st.name.length < 2) throw new UserError("Enter your full name.");
+  if (st.college_id === OTHER_COLLEGE) st.college_other = typedCollege(b.college_other, st.name);
   if (!st.student_id) throw new UserError("Enter your college student ID.");
   if (!isEmail(st.email)) throw new UserError("Enter a valid email address.");
   if (!/^[6-9]\d{9}$/.test(st.phone)) throw new UserError("Enter a 10-digit Indian mobile number.");
@@ -229,6 +234,7 @@ export function message(b: Record<string, unknown>) {
 
 export type ParticipantChange =
   | { action: "update_github"; github: string }
+  | { action: "update_college"; college_id: string; college_other: unknown }
   | { action: "withdraw"; reason: string | null };
 
 /** What a signed-in participant may change about their own registration. */
@@ -239,6 +245,12 @@ export function participantChange(b: Record<string, unknown>): ParticipantChange
     if (!github) throw new UserError("Enter your GitHub username.");
     if (!GITHUB_RE.test(github)) throw new UserError("That GitHub username is not valid.");
     return { action: "update_github", github };
+  }
+  // the typed name is checked against the student's own name by the function, which knows it (typedCollege)
+  if (b.action === "update_college") {
+    const college_id = str(b.college_id, 40);
+    if (!college_id) throw new UserError("Choose your college from the list.");
+    return { action: "update_college", college_id, college_other: college_id === OTHER_COLLEGE ? b.college_other : null };
   }
   if (b.action === "withdraw") {
     if (b.confirm !== true) throw new UserError("Please confirm that you want to withdraw.");

@@ -65,3 +65,11 @@ test("emails not started within the time budget fail with a message to send them
   assert.deepEqual(r.map((x) => x.status), ["sent", "sent", "failed", "failed"]);
   assert.match(r[3].error!, /ran out of time/);
 });
+
+test("each result is reported as it comes, failures and emails out of time included", async () => {
+  const seen: string[] = [];
+  let t = 0;
+  await sendAll(["a", "bad", "late"], async (m) => { t += 10; if (m === "bad") throw new Error("550 5.1.1 no such user"); },
+    { workers: 1, budgetMs: 15, now: () => t, each: async (m, r) => { seen.push(`${m} ${r.status}`); } });
+  assert.deepEqual(seen, ["a sent", "bad failed", "late failed"]);
+});

@@ -258,6 +258,11 @@ dialog h4 { margin: 18px 0 6px; }
 /* admin: colleges typed under "Other", listed below the Other line */
 /* writing an email: the colleges to tick, and the email as students will get it */
 .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; }
+.sending { position: fixed; right: 16px; bottom: 16px; z-index: 9; display: flex; flex-direction: column; gap: 10px; width: min(360px, calc(100vw - 32px)); }
+.sendbox { background: var(--panel); color: var(--ink); border: 2px solid var(--rule); border-left: 6px solid var(--accent); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.sendbox b { overflow-wrap: anywhere; }
+.sendbox progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.sendbox .row:empty { display: none; }
 .mailframe { display: block; width: 100%; height: 420px; border: 2px solid var(--rule); background: #F3EFE7; margin: 14px 0 10px; }
 tr.typed td { color: var(--muted); }
 tr.typed td:first-child { padding-left: 34px; }

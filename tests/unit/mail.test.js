@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mailGroups, plural, startTicks } from '../../web/js/mail.js';
+import { mailGroups, plural, sendProgress, startTicks } from '../../web/js/mail.js';
 
 const colleges = [{ id: 'au', name: 'Andhra University' }, { id: 'gitam', name: 'GITAM' }, { id: 'viit', name: 'VIIT' }, { id: 'other', name: 'Other' }];
 const st = (id, college_id, college_other = null, status = 'confirmed') => ({ id, college_id, college_other, status });
@@ -33,4 +33,10 @@ test('plural', () => {
   assert.equal(plural(1), '1 student');
   assert.equal(plural(14), '14 students');
   assert.equal(plural(2, 'email'), '2 emails');
+});
+
+test('progress of a background send: sent, failed and still waiting', () => {
+  const rows = [{ student_id: 'a', status: 'sent' }, { student_id: 'b', status: 'failed' }];
+  assert.deepEqual(sendProgress(['a', 'b', 'c'], rows), { total: 3, sent: 1, notSent: ['b'], waiting: ['c'], done: false });
+  assert.deepEqual(sendProgress(['a', 'b'], rows), { total: 2, sent: 1, notSent: ['b'], waiting: [], done: true });
 });

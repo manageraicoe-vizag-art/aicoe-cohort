@@ -23,3 +23,14 @@ export function startTicks(groups, college, typed) {
 }
 
 export const plural = (n, one = 'student') => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/**
+ * How far a background send is. ids: the students it goes to; rows: its email_log rows so far ({ student_id, status }).
+ * notSent: students whose email failed; waiting: students with no result yet.
+ */
+export function sendProgress(ids, rows) {
+  const status = new Map(rows.map((r) => [r.student_id, r.status]));
+  const waiting = ids.filter((id) => !status.has(id));
+  const notSent = ids.filter((id) => status.has(id) && status.get(id) !== 'sent');
+  return { total: ids.length, sent: ids.length - waiting.length - notSent.length, notSent, waiting, done: !waiting.length };
+}

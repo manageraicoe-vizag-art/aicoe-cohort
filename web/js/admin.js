@@ -6,7 +6,7 @@ import { fmtRange, phase, PHASE_LABEL } from './cohorts.js';
 import { attendanceBySession, attendanceCsv, istLabel } from './schedule.js';
 import { keyBadge, repoBadge, teamReady } from './setup.js';
 import { collegeKey, OTHER, typedColleges } from './colleges.js';
-import { mailGroups, plural, startTicks } from './mail.js';
+import { mailGroups, plural, sendProgress, startTicks } from './mail.js';
 import { cohortResults, DEFAULT_DELIVERABLES, DELIVERY, MEMBER_PARTS, selection, TEAM_PARTS, weights } from './scoring.js';
 
 // Until js/config.js is filled in, the admin only says so (see the end of this file).
@@ -628,6 +628,61 @@ $('#resendWelcome').addEventListener('click', async (e) => {
 });
 
 // ------------------------------------------------------------ write an email (admins)
+const STALLED_MS = 120_000; // no email logged for this long: the server has stopped
+
+/** Every email logged so far under a background send. */
+async function batchRows(batch) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('email_log').select('student_id, status').eq('batch_id', batch).order('id').range(from, from + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+
+/**
+ * Follow a send that carries on in the background, in a small box at the bottom of the page, while the admin does
+ * other things. job: { batch, student_ids } from the server; send(ids): send the same email to these students again.
+ */
+async function followSend(job, subject, send) {
+  const box = document.createElement('div');
+  box.className = 'sendbox';
+  box.innerHTML = `<b>${esc(subject)}</b><progress max="${job.student_ids.length}" value="0" aria-label="Emails sent"></progress><span role="status"></span><div class="row"></div>`;
+  $('#sending').append(box);
+  const say = (text) => { $('span', box).textContent = text; };
+  const button = (label, onClick, ghost) => {
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = ghost ? 'ghost small' : 'small'; el.textContent = label;
+    el.addEventListener('click', () => onClick(el));
+    $('.row', box).append(el);
+  };
+  let p = sendProgress(job.student_ids, []), last = Date.now();
+  say(`Sending to ${plural(p.total)}. You can keep working.`);
+  while (!p.done && Date.now() - last < STALLED_MS) {
+    await new Promise((ok) => setTimeout(ok, 2000));
+    try {
+      const now = sendProgress(job.student_ids, await batchRows(job.batch));
+      if (now.waiting.length < p.waiting.length) last = Date.now();
+      p = now;
+      $('progress', box).value = p.total - p.waiting.length;
+      if (!p.done) say(`Sending: ${p.total - p.waiting.length} of ${p.total}. You can keep working.`);
+    } catch { /* offline for a moment: the server carries on, so look again */ }
+  }
+  if (state.tab === 'emails') renderEmails();
+  const left = [...p.notSent, ...p.waiting];
+  say(!left.length ? `All ${p.total} emails sent.`
+    : p.waiting.length ? `${p.sent} of ${p.total} sent. There is no news of the other ${left.length}: look under Emails before sending again.`
+    : `${p.sent} of ${p.total} sent, ${left.length} failed. The list under Emails shows why.`);
+  if (left.length) button(`Send to ${left.length === 1 ? 'that student' : `those ${left.length}`} again`, (el) => run(el, async () => {
+    const r = await send(left);
+    box.remove();
+    if (r.batch) followSend(r, subject, send);
+    else toast(r.failed.length ? 'The email was not sent. The list under Emails shows why.' : 'Email sent');
+  }));
+  button('Close', () => box.remove(), true);
+}
+
 /**
  * Write an email to students of the chosen cohort, see it as they will get it, then send it: one email each.
  * start: { one: student } writes to one student, { list: true } to the list on the Students tab; with neither,
@@ -646,8 +701,9 @@ async function writeEmail(start = {}) {
   const people = () => ({ one: [start.one], list, all: everyone }[draft.to] ?? groups.filter((g) => draft.ticked.has(g.id)).flatMap((g) => g.students));
   const toLabel = (n) => ({ one: `${start.one?.name} (${start.one?.email})`, list: `The ${plural(n)} in the list under Students`, all: `Everyone in ${c.name}: ${plural(n)}` }[draft.to] ??
     `${plural(n)}: ${groups.filter((g) => draft.ticked.has(g.id)).map((g) => g.name).join(', ')}`);
-  const call = (mode, ids) => staffCall({ action: 'send_message', mode, cohort_id: c.id, student_ids: ids, message: { subject: draft.subject, body: draft.body } });
-  const note = (text) => { $('#mNote').textContent = text; };
+  const call = (mode, ids) => staffCall({ action: 'send_message', mode, cohort_id: c.id, student_ids: ids, message: { subject: draft.subject, body: draft.body }, background: true });
+  // show: scroll to the note, which can be below a long email
+  const note = (text, show = true) => { const n = $('#mNote'); n.textContent = text; if (show) n.scrollIntoView({ block: 'nearest' }); };
   /** Run a button of the open dialog: every button waits, and an error is shown in the dialog. */
   const busy = async (fn, onError = (e) => e.message) => {
     const bs = $$('#dlgFoot button'); bs.forEach((x) => { x.disabled = true; });
@@ -682,7 +738,7 @@ async function writeEmail(start = {}) {
       $('#mColleges').hidden = draft.to !== 'colleges';
       draft.ticked = new Set($$('#mColleges input:checked').map((x) => x.value));
       const n = people().length;
-      note(draft.to === 'colleges' && !n ? 'Tick the colleges to write to.' : `${plural(n)} will get this email.${list && draft.to === 'list' && list.length < filteredStudents().length ? ' Students who have withdrawn are left out.' : ''}`);
+      note(draft.to === 'colleges' && !n ? 'Tick the colleges to write to.' : `${plural(n)} will get this email.${list && draft.to === 'list' && list.length < filteredStudents().length ? ' Students who have withdrawn are left out.' : ''}`, false);
     };
     if (!start.one) { $('#mTo').value = draft.to; $('#mTo').addEventListener('change', sync); $$('#mColleges input').forEach((x) => x.addEventListener('change', sync)); }
     sync();
@@ -704,7 +760,7 @@ async function writeEmail(start = {}) {
         note(r.status === 'sent' ? `Test sent to ${state.me.email}. Check your inbox and spam folder.` : `The test was not sent: ${r.error ?? r.status}`);
       }) },
       { label: `Send to ${who}`, onClick: (done) => busy(async () => {
-        note(pv.students > 20 ? 'Sending… this can take a minute. Keep this page open.' : 'Sending…');
+        note('Sending…');
         done(await call('send', pv.ids));
       }, (e) => `${e.message} Before sending again, look under Emails: some may have gone out.`) }]);
     const frame = $('#mFrame');
@@ -729,6 +785,7 @@ async function writeEmail(start = {}) {
   }
   // Any that failed (the daily limit of a sending account, a time limit) can be sent again, to those students only.
   for (;;) {
+    if (sent.batch) { followSend(sent, draft.subject, (ids) => call('send', ids)); return; }
     toast(sent.students === 1 ? (sent.emails_sent ? 'Email sent' : 'The email was not sent') : `${sent.emails_sent} of ${plural(sent.students, 'email')} sent`);
     if (state.tab === 'emails') renderEmails();
     if (!sent.failed.length) return;

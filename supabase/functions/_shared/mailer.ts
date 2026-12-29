@@ -35,12 +35,12 @@ const short = (e: unknown) => String((e as Error)?.message ?? e).replace(/\s+/g,
  * Send every item with `send(item, account)`, `workers` at a time, starting with account 0. When an account
  * reaches its limit or can't sign in, the email is tried again with the next account, and later emails use it too.
  * Emails not started within `budgetMs` fail with "ran out of time", so the function returns before Supabase stops
- * it: staff can send those again. One result per item, in order.
+ * it: staff can send those again. One result per item, in order. `each` is called with every result as it comes.
  */
 export async function sendAll<T>(
   items: T[],
   send: (item: T, account: number) => Promise<void>,
-  opts: { accounts?: number; workers?: number; budgetMs?: number; now?: () => number } = {},
+  opts: { accounts?: number; workers?: number; budgetMs?: number; now?: () => number; each?: (item: T, r: Result) => Promise<void> } = {},
 ): Promise<Result[]> {
   const accounts = Math.max(1, opts.accounts ?? 1);
   const now = opts.now ?? Date.now;
@@ -53,20 +53,24 @@ export async function sendAll<T>(
   async function worker() {
     while (next < items.length) {
       const i = next++;
-      if (now() > end) { out[i] = { status: "failed", error: "Not sent: ran out of time. Send it again." }; continue; }
-      for (;;) {
-        if (account >= accounts) { out[i] = { status: "failed", error: `Not sent: ${dead.filter(Boolean).join("; ")}` }; break; }
-        const a = account;
-        try {
-          await send(items[i], a);
-          out[i] = { status: "sent", error: null };
-          break;
-        } catch (e) {
-          const msg = short(e);
-          if (!isQuotaError(msg) && !isLoginError(msg)) { out[i] = { status: "failed", error: msg }; break; }
-          // this account is done for now: note why once, move everyone to the next one, and try this email again
-          if (a === account) { dead[a] = `account ${a + 1}: ${msg.slice(0, 140)}`; account = a + 1; }
-        }
+      await one(i);
+      await opts.each?.(items[i], out[i]);
+    }
+  }
+  async function one(i: number) {
+    if (now() > end) { out[i] = { status: "failed", error: "Not sent: ran out of time. Send it again." }; return; }
+    for (;;) {
+      if (account >= accounts) { out[i] = { status: "failed", error: `Not sent: ${dead.filter(Boolean).join("; ")}` }; break; }
+      const a = account;
+      try {
+        await send(items[i], a);
+        out[i] = { status: "sent", error: null };
+        break;
+      } catch (e) {
+        const msg = short(e);
+        if (!isQuotaError(msg) && !isLoginError(msg)) { out[i] = { status: "failed", error: msg }; break; }
+        // this account is done for now: note why once, move everyone to the next one, and try this email again
+        if (a === account) { dead[a] = `account ${a + 1}: ${msg.slice(0, 140)}`; account = a + 1; }
       }
     }
   }

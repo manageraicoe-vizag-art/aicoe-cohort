@@ -9,6 +9,8 @@ import { matchAttendance, missingSessions, weeklySessions } from "../_shared/ses
 import { checkinWeeks, KEY_ROLE } from "../_shared/setup.ts";
 import { GITHUB_RE, githubUser, isEmail, multiline } from "../_shared/text.ts";
 import * as check from "../_shared/validate.ts";
+// Supabase's runtime: keeps the function running for work that carries on after the answer has gone out.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 type Staff = { email: string; role: "admin" | "coordinator"; college_id: string | null };
 
 async function whoIs(req: Request): Promise<Staff> {
@@ -154,6 +156,8 @@ serve(async (req, b) => {
   // An email an admin writes, to the students given (all in one cohort): one email each, starting "Hi <first name>,".
   // mode "preview" returns the email as the first of them will get it, "test" sends that one to the admin, and
   // "send" sends them all. Students who have withdrawn are left out, unless the email is to one student only.
+  // With `background`, a send to several students answers at once with a batch id and carries on; the admin page
+  // follows it in email_log, where each email is logged under that id as it goes out.
   if (a === "send_message") {
     adminOnly(me);
     const c = await getCohort(str(b.cohort_id, 40));
@@ -176,14 +180,20 @@ serve(async (req, b) => {
       return { service: emailService(), status: r.status, error: r.error };
     }
     if (b.mode !== "send") throw new UserError("Unknown action.");
-    const res = await sendBatch(to.map((st) => {
-      const m = emails.message(st, msg, c, s);
-      return { kind: "message", to: st.email, subject: m.subject, text: m.text, who: { student_id: st.id, college_id: st.college_id, cohort_id: c.id } };
-    }));
-    const failed = to.filter((_, i) => res[i] !== "sent");
-    const r = { students: to.length, emails_sent: to.length - failed.length, emails_failed: failed.length };
-    await audit(me.email, "message_sent", to.length === 1 ? to[0].reference : c.id, { subject: msg.subject, ...r });
-    return { ...r, failed: failed.map((st) => st.id) };
+    const send = async (batch?: string) => {
+      const res = await sendBatch(to.map((st) => {
+        const m = emails.message(st, msg, c, s);
+        return { kind: "message", to: st.email, subject: m.subject, text: m.text, who: { student_id: st.id, college_id: st.college_id, cohort_id: c.id } };
+      }), batch);
+      const failed = to.filter((_, i) => res[i] !== "sent");
+      const r = { students: to.length, emails_sent: to.length - failed.length, emails_failed: failed.length };
+      await audit(me.email, "message_sent", to.length === 1 ? to[0].reference : c.id, { subject: msg.subject, ...r });
+      return { ...r, failed: failed.map((st) => st.id) };
+    };
+    if (b.background !== true || to.length === 1) return await send();
+    const batch = crypto.randomUUID();
+    EdgeRuntime.waitUntil(send(batch).catch((e) => console.error("background send failed", batch, e)));
+    return { students: to.length, batch, student_ids: to.map((st) => st.id) };
   }
 
   // ------------------------------------------------ teams (admins), per cohort and college

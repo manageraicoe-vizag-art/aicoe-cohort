@@ -156,6 +156,7 @@ Who can do what:
 | Team setup and weekly screenshots | Yes | Own college (Overview: ready for week 1) |
 | Scores, feedback, flags and evidence | Yes | Own college, read only |
 | Release or edit feedback, change a delivery, staff marks, overrides, the selection | Yes | No |
+| Correct a student's details | Yes | No |
 | Write an email to one student, a list of students, chosen colleges or everyone | Yes | No |
 
 Participants (registered students, signed in on learn.html) can read only their own registrations, their own
@@ -275,6 +276,7 @@ Sign in at `/admin.html` with your email, then:
 Choose the cohort at the top of the admin; every tab then shows that cohort.
 - **During registration**: the Overview shows, per college, how many have registered, how many teams that makes, and anyone without a GitHub username.
 - **Colleges typed under "Other"**: the Overview and the college list at the top show each one. Under **Colleges > Typed under Other**, tick the names that are the same college and move those students to a college on the list, or to a new one (it is added to the list and the registration page). Do this before forming teams: a team is formed within one college. A student under "Other" can also correct their own college on their cohort page, under **Your details**: to ask one to do so, **Open** the student and **Email** them. Neither the registration page nor the cohort page accepts the student's own name as the college.
+- **Correcting a student's details**: **Students > Open > Edit details** (admins) changes the name, college, student ID, mobile, email, year, branch, GitHub username, skills and friends, with the registration form's checks. Consents are the student's own and can't be changed here. Moving to another college takes the student out of a draft team; once the team is published the college stays. After a new email address, the page offers to send the welcome email to it. Nobody is emailed otherwise, and the audit log keeps the old and new values.
 - **After registration closes**: untick "Registration is open". Per college: **Teams and keys > Generate teams**, review warnings, move people if needed, **Save draft**, **Publish and email teams**. Each team then buys its own OpenAI API credit.
 - **Before week 1**: under **Teams and keys > Team setup and weekly calls**, see which teams have their repository (every teammate a collaborator) and a working key with credit; the Overview counts the teams ready per college. Chase the rest (an announcement works well). If RTIH sets up a team's key instead, paste it there and **Email keys to team leaders**.
 - **Every week**: the same table shows which teams uploaded their Google Meet screenshot (W1, W2, …; click to open).

@@ -135,3 +135,18 @@ test("a typed college is a college's name, not the student's own", async () => {
     { action: "update_college", college_id: "other", college_other: " Aditya University " });
   fails(() => participantChange({ cohort_id: "abc", action: "update_college" }), /from the list/);
 });
+
+test("an admin changes only the details given, with the registration form's checks", async () => {
+  const { studentEdit } = await import("../../supabase/functions/_shared/validate.ts");
+  assert.deepEqual(studentEdit({ email: " New@X.in ", phone: "+91 98765 43210", student_id: "ab12", github: "https://github.com/Kiran", coding: "3", knows: "" }),
+    { student_id: "AB12", email: "new@x.in", phone: "9876543210", github: "Kiran", knows: null, coding: 3 });
+  assert.deepEqual(studentEdit({ college_id: "gitam", college_other: "ignored" }), { college_id: "gitam", college_other: null });
+  assert.deepEqual(studentEdit({ college_id: "other", college_other: "Some College" }), { college_id: "other", college_other: "Some College" });
+  fails(() => studentEdit({ name: "=" }), /full name/);
+  fails(() => studentEdit({ email: "nope" }), /valid email/);
+  fails(() => studentEdit({ phone: "12345" }), /10-digit/);
+  fails(() => studentEdit({ year: "9th year" }), /year and branch/);
+  fails(() => studentEdit({ github: "bad name" }), /not valid/);
+  fails(() => studentEdit({ ui: 4 }), /1, 2 or 3/);
+  fails(() => studentEdit({ status: "withdrawn", consent_startups: true, team_id: "x" }), /Nothing has changed/);
+});

@@ -7,7 +7,7 @@ import { notifyLeaderChanged, notifySelected, notifyWithdrawn, remindCheckins, r
 import { DELIVERY, override, panelMarks, parseDeliverables, scoringSettings } from "../_shared/scoring.ts";
 import { matchAttendance, missingSessions, weeklySessions } from "../_shared/sessions.ts";
 import { checkinWeeks, KEY_ROLE } from "../_shared/setup.ts";
-import { GITHUB_RE, githubUser, isEmail, multiline } from "../_shared/text.ts";
+import { collegeKey, GITHUB_RE, githubUser, isEmail, multiline } from "../_shared/text.ts";
 import * as check from "../_shared/validate.ts";
 // Supabase's runtime: keeps the function running for work that carries on after the answer has gone out.
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
@@ -107,6 +107,45 @@ serve(async (req, b) => {
     await audit(me.email, "withdrawn", st.reference, { reason: safeText(str(b.reason, 300)), cohort: st.cohort_id });
     await notifyWithdrawn(st);
     return { status: "withdrawn" };
+  }
+
+  // An admin corrects a student's details: only the fields sent change (see app_edit_student). No email is sent.
+  if (a === "edit_student") {
+    adminOnly(me);
+    const st = await student(b.student_id);
+    const set = check.studentEdit(b.changes ?? {});
+    const name = String(set.name ?? st.name);
+    let college = "that college";
+    if ("college_id" in set) {
+      const { data: cols, error } = await db.from("colleges").select("id, name");
+      if (error) throw error;
+      let col = (cols ?? []).find((x) => x.id === set.college_id);
+      if (!col) throw new UserError("Choose the college from the list.");
+      if (col.id === check.OTHER_COLLEGE) {
+        // a typed name that is on the list, however it is spelled, is that college
+        if (set.college_other && collegeKey(set.college_other) === collegeKey(name)) throw new UserError("That is the student's own name. Enter the name of the college.");
+        const typed = check.typedCollege(set.college_other, name);
+        const listed = (cols ?? []).find((x) => x.id !== check.OTHER_COLLEGE && collegeKey(x.name) === collegeKey(typed));
+        if (listed) col = listed;
+        set.college_id = col.id;
+        set.college_other = listed ? null : typed;
+      }
+      college = String(set.college_other ?? col.name);
+    }
+    const changed = Object.keys(set).filter((k) => set[k] !== st[k]);
+    if (!changed.length) return { changed };
+    const { error } = await db.rpc("app_edit_student", { p_student: st.id, p_set: Object.fromEntries(changed.map((k) => [k, set[k]])) });
+    if (error) {
+      if (error.code === "23505" && error.message.includes("students_email_uq")) throw new UserError("Another registration in this cohort already uses that email.");
+      if (error.code === "23505" && error.message.includes("students_sid_uq")) {
+        throw new UserError(`That student ID is already registered at ${"college_id" in set ? college : "this student's college"} in this cohort.`);
+      }
+      if (error.code === "23514") throw new UserError("Some details are not valid. Please check them.");
+      if (error.code === "P0001") throw new UserError(error.message);
+      throw error;
+    }
+    await audit(me.email, "student_edited", st.reference, Object.fromEntries(changed.map((k) => [k, { from: st[k], to: set[k] }])));
+    return { changed };
   }
 
   if (a === "resend") {

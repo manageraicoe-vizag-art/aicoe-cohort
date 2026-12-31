@@ -40,6 +40,68 @@ export function typedCollege(v: unknown, studentName: string): string {
   return name;
 }
 
+/** Each detail of a student as an admin corrects it: the same rules as registration() below, worded for staff. */
+const DETAIL = {
+  name: (v: unknown) => {
+    const name = safeText(str(v, 80));
+    if (name.length < 2) throw new UserError("Enter the full name.");
+    return name;
+  },
+  student_id: (v: unknown) => {
+    const id = safeText(str(v, 30)).toUpperCase();
+    if (!id) throw new UserError("Enter the college student ID.");
+    return id;
+  },
+  email: (v: unknown) => {
+    const email = str(v, 100).toLowerCase();
+    if (!isEmail(email)) throw new UserError("Enter a valid email address.");
+    return email;
+  },
+  phone: (v: unknown) => {
+    const phone = mobile(v);
+    if (!/^[6-9]\d{9}$/.test(phone)) throw new UserError("Enter a 10-digit Indian mobile number.");
+    return phone;
+  },
+  year: (v: unknown) => {
+    const year = str(v, 30);
+    if (!YEARS.includes(year)) throw new UserError("Choose the year and branch.");
+    return year;
+  },
+  branch: (v: unknown) => {
+    const branch = safeText(str(v, 60));
+    if (!branch) throw new UserError("Choose the year and branch.");
+    return branch;
+  },
+  github: (v: unknown) => {
+    const github = githubUser(v).slice(0, 39);
+    if (!github) throw new UserError("Enter the GitHub username. Create one free at github.com.");
+    if (!GITHUB_RE.test(github)) throw new UserError("That GitHub username is not valid.");
+    return github;
+  },
+  knows: (v: unknown) => safeText(str(v, 300).toLowerCase()) || null,
+};
+
+/**
+ * What an admin changes in a student's details: only the fields given, each with the registration form's checks.
+ * The college is returned as given (the function knows the list). Consents are the student's own and can't be changed.
+ */
+export function studentEdit(b: Record<string, unknown>): Record<string, string | number | null> {
+  const out: Record<string, string | number | null> = {};
+  for (const [k, check] of Object.entries(DETAIL)) if (k in b) out[k] = check(b[k]);
+  for (const k of RATINGS) {
+    if (!(k in b)) continue;
+    out[k] = Number(b[k]);
+    if (![1, 2, 3].includes(out[k] as number)) throw new UserError("Each skill is 1, 2 or 3.");
+  }
+  if ("college_id" in b) {
+    out.college_id = str(b.college_id, 40);
+    if (!out.college_id) throw new UserError("Choose the college from the list.");
+    out.college_other = out.college_id === OTHER_COLLEGE ? str(b.college_other, 120) : null;
+  }
+  if (!Object.keys(out).length) throw new UserError("Nothing has changed.");
+  return out;
+}
+
 /** A registration form, cleaned and checked. Throws UserError with the first problem found. */
 export function registration(b: Record<string, unknown>): Registration {
   const st: Registration = {

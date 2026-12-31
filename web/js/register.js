@@ -2,14 +2,11 @@ import { callFn, configured, esc, NOT_CONFIGURED, readPublic } from './api.js';
 import { TURNSTILE_SITE_KEY } from './config.js';
 import { fmtRange, phase } from './cohorts.js';
 import { collegeKey } from './colleges.js';
+import { BRANCHES, RATINGS, YEARS } from './student.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const form = $('#form');
-const YEARS = ['1st year', '2nd year', '3rd year', '4th year', '5th year', 'PG'];
-const BRANCHES = ['CSE', 'CSE (AI and ML)', 'AI and DS', 'IT', 'ECE', 'EEE', 'Mechanical', 'Civil', 'Chemical', 'MBA', 'MCA', 'Other'];
-const RATINGS = [['coding', 'Coding (Python or any language)'], ['data', 'Working with data (Excel, CSV, cleaning)'], ['ui', 'Design and user interfaces'],
-  ['writing', 'Writing and documentation'], ['presenting', 'Presenting and explaining'], ['github_comfort', 'Git and GitHub']];
 let step = 1, colleges = [], cohorts = [], widget = null;
 const wanted = new URLSearchParams(location.search).get('c') || '';
 

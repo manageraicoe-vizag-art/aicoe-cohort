@@ -7,6 +7,7 @@ import { attendanceBySession, attendanceCsv, istLabel } from './schedule.js';
 import { keyBadge, repoBadge, teamReady } from './setup.js';
 import { collegeKey, OTHER, typedColleges } from './colleges.js';
 import { mailGroups, plural, sendProgress, startTicks } from './mail.js';
+import { BRANCHES, changedDetails, RATINGS, YEARS } from './student.js';
 import { cohortResults, DEFAULT_DELIVERABLES, DELIVERY, MEMBER_PARTS, selection, TEAM_PARTS, weights } from './scoring.js';
 
 // Until js/config.js is filled in, the admin only says so (see the end of this file).
@@ -286,6 +287,7 @@ async function openStudent(id) {
   </dl>`;
   const buttons = [{ label: 'Close', value: null, ghost: true }];
   if (s.status !== 'withdrawn') buttons.push({ label: 'Resend welcome email', ghost: true, onClick: (done) => run(null, async () => { const r = await staffCall({ action: 'resend', student_id: s.id }); toast(`Email ${r.email}`); done(null); }) });
+  if (isAdmin()) buttons.push({ label: 'Edit details', ghost: true, onClick: () => editStudent(s) });
   if (isAdmin()) buttons.push({ label: 'Email', ghost: true, onClick: (done) => { done(null); writeEmail({ one: s }); } });
   if (s.status !== 'withdrawn' && !(team && team.status === 'published')) {
     buttons.push({ label: 'Withdraw', ghost: true, onClick: async (done) => {
@@ -297,6 +299,55 @@ async function openStudent(id) {
   }
   const p = dialog(`${s.name}`, body, buttons);
   await p;
+}
+
+/** Correct a student's details (admins). The server checks them as the registration form does. */
+async function editStudent(s) {
+  const team = state.teams.find((t) => t.id === s.team_id), published = team?.status === 'published';
+  const opts = (list, now) => list.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(now) ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  const text = (k, label, hint = '', attrs = '', cls = 'f') => `<label class="${cls}">${label}${hint ? ` <small>${hint}</small>` : ''}<input type="text" name="${k}" value="${esc(s[k] ?? '')}" autocomplete="off" ${attrs}></label>`;
+  const years = YEARS.includes(s.year) ? YEARS : [s.year, ...YEARS];
+  const body = `<form id="stForm" class="grid">
+    ${text('name', 'Full name', 'As it should appear on the certificate', 'maxlength="80"', 'f full')}
+    <label class="f full">College${published ? ' <small>Can\'t change: the team is published</small>' : team ? ' <small>Another college takes them out of their draft team</small>' : ''}
+      <select name="college_id"${published ? ' disabled' : ''}>${opts(state.colleges.map((c) => [c.id, c.id === OTHER ? 'Other (not listed)' : `${c.name}${c.active ? '' : ' (inactive)'}`]), s.college_id)}</select></label>
+    <div class="full" id="stOther" style="display:grid">${text('college_other', 'Name of the college', '', 'maxlength="120"')}</div>
+    ${text('student_id', 'Student ID', '', 'maxlength="30" autocapitalize="characters"')}
+    ${text('phone', 'Mobile number', '', 'maxlength="16" inputmode="tel"')}
+    ${text('email', 'Email', 'They sign in with it, and every email goes to it', 'maxlength="100" inputmode="email" autocapitalize="none" spellcheck="false"', 'f full')}
+    <label class="f">Year <select name="year">${opts(years.map((y) => [y, y]), s.year)}</select></label>
+    ${text('branch', 'Branch', '', 'maxlength="60" list="stBranches"')}<datalist id="stBranches">${BRANCHES.filter((b) => b !== 'Other').map((b) => `<option value="${esc(b)}">`).join('')}</datalist>
+    ${text('github', 'GitHub username', team?.repo_url ? 'If it changes, invite the new one to the team\'s repository' : '', 'maxlength="100" autocapitalize="none" spellcheck="false"', 'f full')}
+    ${RATINGS.map(([k, l]) => `<label class="f">${esc(l)} <select name="${k}">${opts([[1, '1: new to it'], [2, '2: some experience'], [3, '3: confident']], s[k])}</select></label>`).join('')}
+    ${text('knows', 'Knows', 'Emails of friends, separated by commas: they go in different teams', 'maxlength="300" autocapitalize="none" spellcheck="false"', 'f full')}
+    <p class="hint full" id="stNote" role="status" style="margin:0"></p></form>`;
+  const saved = dialog(`Edit ${s.name}`, body, [{ label: 'Cancel', value: null, ghost: true }, { label: 'Save', onClick: async (done) => {
+    const form = Object.fromEntries([...$('#stForm').elements].filter((el) => el.name).map((el) => [el.name, el.value]));
+    if (form.college_id !== OTHER) form.college_other = '';
+    const note = (t) => { $('#stNote').textContent = t; $('#stNote').scrollIntoView({ block: 'nearest' }); };
+    const changes = changedDetails(s, form);
+    if (!Object.keys(changes).length) { note('Nothing has changed.'); return; }
+    const buttons = $$('#dlgFoot button'); buttons.forEach((x) => { x.disabled = true; });
+    note('Saving…');
+    try { done((await staffCall({ action: 'edit_student', student_id: s.id, changes })).changed); }
+    catch (e) { note(e.message); buttons.forEach((x) => { x.disabled = false; }); }
+  } }]);
+  const form = $('#stForm');
+  form.addEventListener('submit', (e) => e.preventDefault());
+  const sync = () => { $('#stOther').hidden = form.college_id.value !== OTHER; $('#stOther').style.display = $('#stOther').hidden ? 'none' : 'grid'; };
+  form.college_id.addEventListener('change', sync); sync();
+  const changed = await saved;
+  if (!changed) return;
+  if (changed.includes('college_id')) state.draft = null; // unsaved teams may still have them under the old college
+  toast(changed.length ? 'Details saved' : 'Nothing has changed');
+  await loadAll();
+  // A corrected address has usually never had the welcome email, with the reference and how to sign in.
+  if (changed.includes('email') && s.status !== 'withdrawn' && !published) {
+    const now = state.students.find((x) => x.id === s.id);
+    if (now && await confirmAction('Send the welcome email?', `The email is now <strong>${esc(now.email)}</strong>. Send the welcome email there, with the reference and how to sign in?`, 'Send')) {
+      await run(null, async () => { const r = await staffCall({ action: 'resend', student_id: s.id }); toast(`Email ${r.email}`); });
+    }
+  }
 }
 
 $('#exportCsv').addEventListener('click', () => {

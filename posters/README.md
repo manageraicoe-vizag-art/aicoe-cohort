@@ -1,6 +1,6 @@
 # Registration posters
 
-`poster.html` is the poster for **AI Buildyard '27**, the AI Builders cohort of January 2027. One file makes both formats:
+`poster.html` is the poster for **AI Buildyard '27**, the AI Builders cohort of January 2027. It is the "Final call" version, with registration extended to 6 January. One file makes both formats:
 
 | File | Format | Use |
 |---|---|---|
@@ -15,7 +15,7 @@
 
 - **Registration must work.** The site must be connected to Supabase (`web/js/config.js`) and the cohort must be open. Scan the QR code and finish a test registration before you print.
 - **The cohort id must match.** The cohort page looks for a cohort whose id is exactly `ai-builders-jan-2027`. If the id is different, the QR code opens a page that can't find the cohort.
-- **The dates must match.** In the admin, the cohort's registration deadline must be Saturday 3 January 2027, and it must run 10–31 January 2027.
+- **The dates must match.** In the admin, the cohort's registration deadline must be Wednesday 6 January 2027, and it must run 10–31 January 2027.
 
 ## Change and export
 
@@ -46,4 +46,4 @@ For a new cohort, make a new QR code with its id (example with segno: `pip insta
 python3 -c "import segno; segno.make('https://manageraicoe-vizag-art.github.io/aicoe-cohort/cohort.html?c=NEW-ID', error='m').save('qr-register.svg', dark='#121212', border=0, svgclass=None, lineclass=None, omitsize=True)"
 ```
 
-Then update the dates, the deadline, the event badge in the header (`AI Buildyard ’27`) and the `AI Builders cohort · January 2027` line in `poster.html` (the printed address is in `<p class="url">`), and export again. Check that the QR code scans before you send anything.
+Then update the dates, the deadline (in the black panel and above "Scan to register"), the "Final call" headline and "Deadline extended" tag, the event badge in the header (`AI Buildyard ’27`) and the `AI Builders cohort · January 2027` line in `poster.html` (the printed address is in `<p class="url">`), and export again. Check that the QR code scans before you send anything.

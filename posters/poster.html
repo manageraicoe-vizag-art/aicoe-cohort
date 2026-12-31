@@ -32,21 +32,21 @@ img { display: block; }
 .event { display: inline-flex; align-items: baseline; background: var(--ink); color: var(--bg); font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; line-height: 1; }
 .event i { font-style: normal; color: var(--accent); }
 .eyebrow { font-family: var(--mono); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #B8400F; }
-h1 { font-weight: 800; text-transform: uppercase; letter-spacing: -.035em; line-height: .9; }
+h1 { font-weight: 800; text-transform: uppercase; letter-spacing: -.015em; line-height: .9; }
 h1 i { font-style: normal; color: var(--accent); }
 .lead { color: #24211D; }
 .lead b { font-weight: 800; }
 
-/* the picture: what the team's app does */
-.app { background: var(--ink); color: #F3EFE7; display: flex; flex-direction: column; }
-.app .bar { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #3A3631; font-family: var(--mono); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #B5AEA3; }
-.app .bar i { display: inline-block; background: var(--accent); }
-.app .q { align-self: flex-end; background: #2A2723; }
-.app .a { border-left: 4px solid var(--accent); }
-.app .a b { color: #fff; }
-.app .src { display: flex; flex-wrap: wrap; }
-.app .src span { font-family: var(--mono); font-weight: 700; background: var(--accent); color: var(--ink); }
-.app .note { font-family: var(--mono); color: #8E877C; }
+.sub { font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+
+/* the last date to register: readable in a small WhatsApp preview */
+.last { background: var(--ink); color: var(--bg); display: flex; flex-direction: column; align-items: flex-start; }
+.last .tag { background: var(--accent); color: var(--ink); }
+.last .tag, .last .to, .last .then { font-family: var(--mono); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.last .to { margin-top: auto; }
+.last .day { font-weight: 800; text-transform: uppercase; letter-spacing: -.02em; line-height: .9; color: var(--accent); white-space: nowrap; }
+.last .when { font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.last .then { margin-top: auto; color: #B5AEA3; border-top: 1px solid #3A3631; width: 100%; line-height: 1.4; }
 
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 2px solid var(--ink); background: var(--ink); gap: 2px; }
 .facts div { background: var(--panel); }
@@ -61,7 +61,7 @@ h1 i { font-style: normal; color: var(--accent); }
 .weeks em { font-style: normal; font-family: var(--mono); font-weight: 700; color: #B8400F; text-transform: uppercase; letter-spacing: .06em; }
 .weeks span { display: block; color: #24211D; line-height: 1.3; }
 
-.win { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border: 2px solid var(--ink); }
+.win { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); border: 2px solid var(--ink); }
 .win > div:first-child { border-right: 2px solid var(--ink); }
 .win b { display: block; font-weight: 800; }
 .win span { display: block; line-height: 1.3; color: #24211D; }
@@ -91,17 +91,15 @@ h1 i { font-style: normal; color: var(--accent); }
 .a4 .hero { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 7mm; margin-top: 5mm; align-items: stretch; }
 .a4 .event { font-size: 24px; padding: 7px 11px 6px; gap: 7px; }
 .a4 .eyebrow { font-size: 11px; margin-bottom: 4mm; }
-.a4 h1 { font-size: 60px; }
-.a4 .lead { font-size: 14.5px; line-height: 1.45; margin-top: 5mm; }
-.a4 .app { padding: 0 0 12px; font-size: 13px; }
-.a4 .app .bar { font-size: 8.5px; padding: 8px 12px; }
-.a4 .app .bar i { width: 8px; height: 8px; margin-right: 6px; }
-.a4 .app .q { margin: 14px 12px 10px 28px; padding: 9px 11px; line-height: 1.35; }
-.a4 .app .a { margin: 0 12px; padding: 2px 0 2px 10px; line-height: 1.4; }
-.a4 .app .src { gap: 5px; margin: 9px 12px 0 26px; }
-.a4 .app .src span { font-size: 9.5px; padding: 3px 6px; }
-.a4 .app .q2 { margin-top: 12px; }
-.a4 .app .note { font-size: 8.5px; margin: auto 12px 0; padding-top: 10px; }
+.a4 h1 { font-size: 106px; line-height: .82; margin-left: -3px; }
+.a4 .sub { font-size: 25px; margin-top: 4mm; }
+.a4 .last { padding: 16px 18px 14px; }
+.a4 .last .tag { font-size: 11px; padding: 5px 8px; }
+.a4 .last .to { font-size: 11px; padding-top: 14px; }
+.a4 .last .day { font-size: 100px; margin: 9px 0 10px -4px; }
+.a4 .last .when { font-size: 25px; margin-bottom: 14px; }
+.a4 .last .then { font-size: 9.5px; padding-top: 10px; }
+.a4 .lead { font-size: 14.5px; line-height: 1.45; margin-top: 3mm; }
 .a4 .facts { margin-top: 5mm; }
 .a4 .facts div { padding: 10px 11px; }
 .a4 .facts b { font-size: 25px; margin-bottom: 5px; }
@@ -137,18 +135,16 @@ h1 i { font-style: normal; color: var(--accent); }
 .post .hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; margin-top: 30px; align-items: stretch; }
 .post .event { font-size: 32px; padding: 9px 14px 8px; gap: 9px; }
 .post .eyebrow { font-size: 16px; margin-bottom: 14px; }
-.post h1 { font-size: 96px; }
-.post .lead { font-size: 23px; line-height: 1.38; margin-top: 24px; }
-.post .app { padding: 0 0 16px; font-size: 20px; }
-.post .app .bar { font-size: 13px; padding: 12px 16px; }
-.post .app .bar i { width: 11px; height: 11px; margin-right: 8px; }
-.post .app .q { margin: 20px 16px 14px 36px; padding: 12px 14px; line-height: 1.32; }
-.post .app .a { margin: 0 16px; padding: 2px 0 2px 13px; line-height: 1.36; }
-.post .app .src { gap: 7px; margin: 12px 16px 0 33px; }
-.post .app .src span { font-size: 14px; padding: 4px 8px; }
-.post .app .q2 { margin-top: 14px; }
-.post .app .note { font-size: 12px; margin: auto 16px 0; padding-top: 14px; }
-.post .facts { margin-top: 28px; }
+.post h1 { font-size: 160px; line-height: .82; margin-left: -4px; }
+.post .sub { font-size: 38px; margin-top: 22px; }
+.post .last { padding: 24px 26px 20px; }
+.post .last .tag { font-size: 18px; padding: 8px 12px; }
+.post .last .to { font-size: 18px; padding-top: 18px; }
+.post .last .day { font-size: 142px; margin: 14px 0 16px -6px; }
+.post .last .when { font-size: 36px; margin-bottom: 20px; }
+.post .last .then { font-size: 15px; padding-top: 14px; }
+.post .lead { font-size: 23px; line-height: 1.34; margin-top: 10px; }
+.post .facts { margin-top: 24px; }
 .post .facts div { padding: 14px 16px; }
 .post .facts b { font-size: 38px; margin-bottom: 6px; }
 .post .facts span { font-size: 17px; }
@@ -182,18 +178,16 @@ h1 i { font-style: normal; color: var(--accent); }
   <section class="hero">
     <div>
       <p class="eyebrow">AI Builders cohort · January 2027</p>
-      <h1>3 weeks.<br>One live<br>AI app<i>.</i></h1>
+      <h1>Final<br>call<i>.</i></h1>
+      <p class="sub">3 weeks. One live AI app.</p>
       <p class="lead">Collect your own data, build an AI assistant that answers from it, and put it live for anyone to try. <b>A free online cohort from RTIH Visakhapatnam. Beginners welcome.</b></p>
     </div>
-    <div class="app" aria-label="An example of the kind of app teams build">
-      <div class="bar"><span><i></i>Your team's app</span><span>Live</span></div>
-      <p class="q">Which scholarships can I apply for with a family income of ₹3 lakh?</p>
-      <p class="a"><b>Three match.</b> Two are for any branch; one is for women in engineering. Each closes in February.</p>
-      <div class="src"><span>Source: row 4</span><span>row 12</span><span>row 31</span></div>
-      <p class="q q2">How many of them pay more than ₹50,000?</p>
-      <p class="a a2"><b>One</b>, the one in row 12.</p>
-      <div class="src src2"><span>Source: row 12</span></div>
-      <p class="note">An example. Your team picks its own data.</p>
+    <div class="last">
+      <p class="tag">Deadline extended</p>
+      <p class="to">Last date to register</p>
+      <p class="day">6 Jan</p>
+      <p class="when">Wednesday, 11:59 pm</p>
+      <p class="then">Starts Sunday 10 January</p>
     </div>
   </section>
 
@@ -219,7 +213,7 @@ h1 i { font-style: normal; color: var(--accent); }
 
   <section class="cta">
     <div>
-      <p class="by">Registration closes Saturday 3 January 2027</p>
+      <p class="by">Registration closes Wednesday 6 January 2027</p>
       <h2>Scan to<br>register</h2>
       <p class="url">manageraicoe-vizag-art.github.io<br>/aicoe-cohort/cohort.html<br>?c=ai-builders-jan-2027</p>
       <p class="how">Takes about 3 minutes. Keep your GitHub username handy.</p>

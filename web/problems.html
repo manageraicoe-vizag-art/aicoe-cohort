@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Choose your problem · RTIH AI CoE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+<style>
+/* Problem statements. The theme itself lives in css/site.css. */
+.pp .lead { max-width: 60ch; }
+.pp h2 { margin-top: 38px; }
+.pp h4 { font-size: 16px; font-weight: 800; margin: 26px 0 6px; }
+.pp ol.how { margin: 0; padding-left: 22px; max-width: 75ch; }
+.pp ol.how li { margin-bottom: 8px; }
+.pp ul.good { margin: 0; padding-left: 20px; max-width: 75ch; }
+.pp ul.good li { margin-bottom: 6px; }
+.pp code { font-family: var(--mono); font-size: .88em; background: var(--soft); padding: 1px 5px; overflow-wrap: anywhere; }
+.find { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 12px; margin: 0 0 8px; }
+@media (max-width: 600px) { .find { grid-template-columns: minmax(0, 1fr); } }
+.group { margin: 26px 0 0; }
+.group > h3 { font-size: 20px; font-weight: 800; margin: 0 0 8px; }
+.problem { border: 2px solid var(--rule); background: var(--panel); margin-bottom: 10px; }
+.problem summary { display: grid; grid-template-columns: 40px minmax(0, 1fr) 20px; gap: 8px; align-items: baseline; padding: 14px 16px; cursor: pointer; list-style: none; font-weight: 700; font-size: 18px; line-height: 1.3; }
+.problem summary::-webkit-details-marker { display: none; }
+.problem summary .n { font-family: var(--mono); font-size: 13px; color: var(--accent-ink); }
+.problem summary::after { content: "+"; font-family: var(--mono); font-weight: 700; text-align: right; }
+.problem[open] summary::after { content: "\2212"; }
+.problem summary:hover { background: var(--soft); }
+.problem summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.problem .body { padding: 4px 16px 20px; border-top: 1px solid var(--line); }
+.problem .body > p { max-width: 75ch; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); background: var(--bg); }
+.scroll:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.scroll table { border-collapse: collapse; font-size: 14px; line-height: 1.4; }
+.scroll th, .scroll td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); min-width: 120px; max-width: 260px; }
+.scroll th:first-child, .scroll td:first-child { min-width: 190px; }
+.scroll th { background: var(--soft); font-weight: 700; }
+.scroll thead th { white-space: nowrap; }
+.scroll td:empty::after { content: "to fill"; color: var(--muted); opacity: .75; font-style: italic; }
+.cols table { width: 100%; }
+.cols td:nth-child(3) { max-width: none; min-width: 240px; }
+.cols td:empty::after { content: ""; }
+.links { margin: 0; padding-left: 20px; }
+.links li { margin-bottom: 6px; }
+.links .un { color: var(--warn); font-size: 14px; font-weight: 700; }
+.pp .empty { border: 2px dashed var(--line); padding: 20px; color: var(--muted); }
+.pp footer.site { color: var(--muted); margin: 40px 0 30px; }
+</style>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <div class="bar">
+    <a class="brand" href="index.html">
+      <img class="logo logo-light" src="assets/rtih-logo.png" alt="RTIH Visakhapatnam"><img class="logo logo-dark" src="assets/rtih-logo-light.png" alt="RTIH Visakhapatnam">
+      <span class="brand-text"><b>AI Centre of Excellence</b><span class="mono">Online cohorts</span></span>
+    </a>
+    <div class="row account">
+      <a class="btn small" id="signIn" href="login.html">Sign in</a>
+      <a class="mine" id="navMine" href="learn.html" hidden>My cohort</a>
+      <span class="hint" id="meLabel" hidden></span><button class="ghost small" id="signOut" hidden>Sign out</button>
+    </div>
+  </div>
+</div></header>
+<main class="wrap pp">
+  <h1>Choose your problem<span class="dot">.</span></h1>
+  <p class="lead">Pick one problem statement as a team in Week 1. Each has a base table to fill, official sources to start from, and questions your app should answer.</p>
+
+  <h2>How to use it</h2>
+  <ol class="how">
+    <li><strong>Pick one and narrow it</strong> to one group of users. Put the statement at the top of your <code>README.md</code>.</li>
+    <li><strong>Download its base table</strong> and share it with your team in Google Sheets or Excel. It has 10 columns, plus two that track your sources.</li>
+    <li><strong>Fill at least 50 rows</strong> from official pages. The starting rows are names to begin with: nobody has checked them, so find the facts yourselves.</li>
+    <li><strong>Save it as <code>data/table.csv</code></strong> in your repository, put <a href="downloads/prepare.py" download>this version of prepare.py</a> in the main folder, and run <code>python prepare.py</code>. It skips rows without a source link and tells you what is missing. Then run <code>build_db.py</code> as in the guide.</li>
+  </ol>
+
+  <h2>What makes a good table for your app</h2>
+  <ul class="good">
+    <li><strong>Each row makes sense on its own.</strong> Your app reads only the five best matches, so write "Students from families earning under Rs 8 lakh", not "same as above".</li>
+    <li><strong>Every row has its own source link, source type and date.</strong> Your app shows them with each answer.</li>
+    <li><strong>Write rules in full sentences</strong>, and spell places and categories the same way every time so filters work.</li>
+    <li><strong>If the source doesn't say, write "not found".</strong> Never guess: your app will repeat it.</li>
+    <li><strong>Add 3 to 5 official documents</strong> in <code>data/raw/</code> for the detail that doesn't fit in a cell. Scanned PDFs don't work: check you can select the text.</li>
+    <li><strong>Plan for lookups, not rankings.</strong> "What is the fee at this college?" works. "Which of the 50 is cheapest?" often fails.</li>
+    <li><strong>Copy by hand or download official files.</strong> Don't scrape a site whose terms forbid it, and never collect personal details.</li>
+  </ul>
+
+  <h2 id="list">Problem statements</h2>
+  <div class="find">
+    <label class="f">Search <input type="text" id="q" placeholder="For example: farmers, GST, hospital" autocomplete="off"></label>
+    <label class="f">Topic <select id="group"></select></label>
+  </div>
+  <p class="hint" id="count" aria-live="polite"></p>
+  <div id="problems"></div>
+  <noscript><p class="errbox">Turn on JavaScript to see the problem statements.</p></noscript>
+
+  <footer class="site">Your own idea is welcome too: ask a mentor to approve it first. Questions: <a href="mailto:head.aicoe-vizag@rtih.co.in">head.aicoe-vizag@rtih.co.in</a></footer>
+</main>
+<script type="module" src="js/problems-page.js"></script>
+<script type="module" src="js/account.js"></script>
+</body>
+</html>

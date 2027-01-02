@@ -16,6 +16,9 @@ web/                       the website (GitHub Pages)
   register.html?c=<id>     registration (3 steps)
   login.html?c=<id>        participants sign in: an emailed one-time link, no password
   learn.html?c=<id>        participants: schedule, live-session links, recordings, announcements
+  problems.html            problem statements teams choose from, each with a base table (10 columns) to download,
+                           sources and sample questions; the content is in js/problems/, checked by a unit test
+  downloads/prepare.py     the guide's Week 1 script, which also reads a team's finished base table (data/table.csv)
   admin.html               staff sign-in and admin
   js/config.js             the only file to edit: Supabase address, public key, robot-check key
   js/cohorts.js, schedule.js, ics.js, teams.js   page logic with no DOM, unit-tested

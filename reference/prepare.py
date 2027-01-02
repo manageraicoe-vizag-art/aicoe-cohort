@@ -1,10 +1,13 @@
-"""Week 1, step 1: turn the documents in data/raw/ into clean, structured records.
+"""Week 1, step 1: turn your base table and documents into clean, structured records.
 
     python prepare.py
 
-Reads every file listed in data/sources.csv (PDF, Markdown, text or saved web page),
-extracts the text, cleans it, removes personal data, splits it into the document's own
-sections, and writes one record per section to data/processed/records.jsonl.
+1. data/table.csv: the base table of your problem statement. Each row becomes one record.
+   A row is skipped until it has a source link, so nothing unchecked reaches your app.
+2. data/raw/: every file listed in data/sources.csv (PDF, Markdown, text or saved web page).
+   Its text is cleaned, personal data is removed, and each section becomes one record.
+
+Both go into data/processed/records.jsonl. You can use the table, documents, or both.
 """
 import csv
 import hashlib
@@ -15,6 +18,15 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 from pypdf import PdfReader
+
+# The two columns of your table that users will filter by (your problem statement suggests two).
+FILTER_1 = ""   # for example "state": search.py calls it doc_type
+FILTER_2 = ""   # for example "government or private": search.py calls it audience
+MIN_ROWS = 50   # the programme's minimum number of finished rows
+
+TABLE = Path("data/table.csv")
+SOURCE, SOURCE_TYPE, CHECKED = "source link", "source type", "checked on"
+PHONE_COLUMNS = ("phone", "helpline")   # public office numbers: kept, unlike phone numbers anywhere else
 
 RAW = Path("data/raw")
 SOURCES = Path("data/sources.csv")
@@ -109,14 +121,90 @@ def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:50]
 
 
+def read_table(path):
+    """One record per finished row of the base table. Returns (records, personal data removed)."""
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        columns = [(c or "").strip() for c in reader.fieldnames or []]
+        reader.fieldnames = columns
+        rows = [{k: (v or "").strip() for k, v in r.items() if isinstance(v, (str, type(None))) and k} for r in reader]
+    if SOURCE not in columns:
+        raise SystemExit(f'{path}: there is no "{SOURCE}" column. Keep the header of the base table as it is.')
+    for f in (FILTER_1, FILTER_2):
+        if f and f not in columns:
+            raise SystemExit(f'{path}: there is no "{f}" column. Check FILTER_1 and FILTER_2 in prepare.py.')
+    facts = [c for c in columns if c not in (SOURCE, SOURCE_TYPE, CHECKED)]
+    name, second = facts[0], facts[1]
+
+    records, used, removed, no_source, repeated, gaps, undated = [], Counter(), Counter(), [], [], [], 0
+    seen = set()
+    for n, row in enumerate(rows, 2):   # row 1 is the header
+        if not any(row.values()):
+            continue
+        if not row[name] or not re.match(r"https?://\S+\.\S+", row[SOURCE]):
+            no_source.append(n)
+            continue
+        same = tuple(row[c].lower() for c in facts)
+        if same in seen:
+            repeated.append(n)
+            continue
+        seen.add(same)
+        lines = []
+        for c in facts:
+            value = row[c]
+            if not value:
+                gaps.append(f"row {n}: {c}")
+                continue
+            if not any(w in c.lower() for w in PHONE_COLUMNS):
+                for pattern, label in PII:
+                    value, k = pattern.subn(label, value)
+                    removed[label] += k
+            # the name of the column travels with its value, so the row makes sense on its own
+            lines.append(f"{c[:1].upper()}{c[1:]}: {value}")
+        undated += not row.get(CHECKED)
+        # the id comes from the row's first two cells, so sorting the table doesn't break your test questions
+        key = slug(f"{row[name]} {row[second]}") or f"row-{n}"
+        used[key] += 1
+        if used[key] > 1:
+            key = f"{key}-{used[key]}"
+        records.append({
+            "id": f"{key}#1",
+            "file": path.name,
+            "title": row[name],
+            "section": row[second] or row[name],
+            "page": None,
+            "source_url": row[SOURCE],
+            "date": row.get(CHECKED, ""),
+            "doc_type": row.get(FILTER_1, "") if FILTER_1 else row.get(SOURCE_TYPE, ""),
+            "audience": row.get(FILTER_2, "") if FILTER_2 else "",
+            "text": "\n".join(lines),
+        })
+
+    print(f"{path}: {len(records)} finished rows" + (f" of the {MIN_ROWS} you need" if len(records) < MIN_ROWS else ""))
+    if no_source:
+        print(f"  Skipped, no name or source link yet: rows {', '.join(map(str, no_source[:15]))}{'...' if len(no_source) > 15 else ''}")
+    if repeated:
+        print(f"  Skipped, the same as an earlier row: rows {', '.join(map(str, repeated[:15]))}")
+    if gaps:
+        print(f'  {len(gaps)} empty cells (write "not found" if the source doesn\'t say): {"; ".join(gaps[:5])}{"..." if len(gaps) > 5 else ""}')
+    if undated:
+        print(f'  {undated} rows have no "{CHECKED}" date')
+    return records, removed
+
+
 def main():
-    sources = {r["file"].strip(): r for r in csv.DictReader(SOURCES.open(encoding="utf-8-sig"))}
+    sources = {}
+    if SOURCES.exists():
+        sources = {r["file"].strip(): r for r in csv.DictReader(SOURCES.open(encoding="utf-8-sig"))}
     files = sorted(p for p in RAW.rglob("*") if p.is_file() and not p.name.startswith("."))
     missing = [p.name for p in files if p.name not in sources]
     if missing:
         print("Not in data/sources.csv, skipped (add a row for each):", ", ".join(missing))
 
     records, seen, total_removed = [], set(), Counter()
+    if TABLE.exists():
+        records, removed = read_table(TABLE)
+        total_removed.update(removed)
     for path in files:
         meta = sources.get(path.name)
         if not meta:
@@ -153,8 +241,8 @@ def main():
         for r in records:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     print(f"{len(records)} records from {len({r['file'] for r in records})} files -> {OUT}")
-    if total_removed:
-        print("Personal data removed:", dict(total_removed))
+    if any(total_removed.values()):
+        print("Personal data removed:", {k: n for k, n in total_removed.items() if n})
 
 
 if __name__ == "__main__":
